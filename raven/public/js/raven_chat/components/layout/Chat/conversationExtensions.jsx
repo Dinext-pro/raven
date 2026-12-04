@@ -26,6 +26,6 @@ export function DeskMessageCard({ messageID }) {
 }
 
 export function DeskDictation({ channelID, onText }) {
-    return <DictationControls channelID={channelID} request={request} translate={__} onText={onText}
+    return <DictationControls channelID={channelID} request={request} translate={__} onText={(_channelID, text) => onText(text)}
         buttonClassName={buttonClassName} />
 }

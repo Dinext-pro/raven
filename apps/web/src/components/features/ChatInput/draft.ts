@@ -44,6 +44,13 @@ export const saveDraft = (channelID: string, html: string): void => {
     if (previous !== html) for (const listener of listeners) listener()
 }
 
+/** Append untrusted speech as text to a saved draft without reparsing prior markup. */
+export function appendSavedDraftTranscript(channelID: string, text: string) {
+    const paragraphs = text.split(/\r?\n/).map((line) => "<p>" +
+        line.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + "</p>").join("")
+    saveDraft(channelID, loadDraft(channelID) + paragraphs)
+}
+
 /**
  * Plain-text teaser of a channel's draft ("" when none) — what the sidebar
  * rows show. Strips the editor HTML down to readable text.

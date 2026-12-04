@@ -1,6 +1,7 @@
 import React, { type ReactNode, useEffect, useRef, useState } from "react"
 import { extensionMethods, type ExtensionRequest, type Translate } from "./api"
 import { waveBase64 } from "./dictationAudio"
+import { createDraftTranscription } from "./draftTranscription"
 
 type Settings = { enabled: boolean; max_seconds?: number; max_bytes?: number }
 type Phase = "starting" | "recording" | "transcribing"
@@ -14,6 +15,7 @@ type Recording = {
     chunks: Float32Array[]
     samples: number
     audible: boolean
+    transcription?: ReturnType<typeof createDraftTranscription>
 }
 
 function releaseMicrophone(recording: Recording) {
@@ -34,7 +36,7 @@ type Props = {
     channelID: string
     request: ExtensionRequest
     translate: Translate
-    onText: (text: string) => void
+    onText: (channelID: string, text: string) => void
     buttonClassName: string
     icon?: ReactNode
 }
@@ -70,6 +72,7 @@ export function DictationControls({ channelID, request, translate, onText, butto
         const recording = current.current
         current.current = null
         if (recording) {
+            recording.transcription?.cancel()
             releaseMicrophone(recording)
             recording.chunks = []
         }
@@ -78,7 +81,7 @@ export function DictationControls({ channelID, request, translate, onText, butto
     }
 
     async function stop(recording: Recording) {
-        if (current.current !== recording) return
+        if (current.current !== recording || recording.transcription) return
         releaseMicrophone(recording)
         setPhase("transcribing")
         try {
@@ -88,13 +91,15 @@ export function DictationControls({ channelID, request, translate, onText, butto
             }
             const b64data = waveBase64(recording.chunks, recording.context.sampleRate)
             recording.chunks = []
-            const result = await request<{ text?: string }>(extensionMethods.transcribe, {
+            // The request owns its original draft. Only the explicit Cancel action
+            // invalidates it; unmounting releases the microphone and detaches the UI.
+            const transcription = createDraftTranscription(channelID, onText)
+            recording.transcription = transcription
+            const result = request<{ text?: string }>(extensionMethods.transcribe, {
                 channel_id: channelID, filename: "dictation.wav", b64data,
-            }, "POST")
-            if (current.current !== recording) return
-            const text = result?.text?.trim()
-            if (text) onText(text)
-            else setMessage(translate("No speech was detected."))
+            }, "POST").then((response) => response?.text)
+            const written = await transcription.finish(result)
+            if (!written && current.current === recording) setMessage(translate("No speech was detected."))
         } catch {
             if (current.current === recording) setMessage(translate("Dictation failed. Try again."))
         } finally {

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react"
 import { extensionMethods, type ExtensionRequest, type Translate } from "./api"
+import { isDecisionPending } from "./cardActions"
 
 type Value = string | number | boolean | null | Value[] | { [key: string]: Value }
 
@@ -50,37 +51,69 @@ export function MessageCard({ messageID, request, translate, buttonClassName }: 
     const [card, setCard] = useState<Card | null>(null)
     const [error, setError] = useState(false)
     const [pending, setPending] = useState(false)
+    const [checkDecisions, setCheckDecisions] = useState(false)
+    const [submittedAction, setSubmittedAction] = useState<string>()
     const active = useRef(false)
     const sequence = useRef(0)
 
-    const refresh = useCallback(async () => {
+    const refresh = useCallback(async (clearCard = false) => {
         const generation = ++sequence.current
-        setCard(null)
+        if (clearCard) setCard(null)
         try {
             const result = await request<Card | null>(extensionMethods.card, { message_id: messageID }, "POST")
-            if (active.current && generation === sequence.current) setCard(result ?? null)
+            if (active.current && generation === sequence.current) {
+                setCard(result ?? null)
+                setCheckDecisions(result?.actions?.some((action) => isDecisionPending(action.status)) ?? false)
+            }
         } catch {
-            // The shared message remains available when the private view cannot be loaded.
+            // Remove viewer data on failure. A queued action can still be checked again.
+            if (active.current && generation === sequence.current) setCard(null)
         }
     }, [messageID, request])
 
     useEffect(() => {
         active.current = true
-        void refresh()
-        window.addEventListener("focus", refresh)
+        function openCard() { void refresh(true) }
+        openCard()
+        window.addEventListener("focus", openCard)
         return () => {
             active.current = false
             sequence.current++
-            window.removeEventListener("focus", refresh)
+            window.removeEventListener("focus", openCard)
         }
     }, [refresh])
+
+    useEffect(() => {
+        if (!checkDecisions) return
+        let remaining = 24
+        let timer: number | undefined
+        let stopped = false
+
+        function scheduleCheck() {
+            timer = window.setTimeout(async () => {
+                await refresh()
+                if (!stopped && --remaining > 0) scheduleCheck()
+            }, 2500)
+        }
+
+        scheduleCheck()
+        return () => {
+            stopped = true
+            window.clearTimeout(timer)
+        }
+    }, [checkDecisions, refresh])
 
     async function decide(actionID: string, decision: Decision) {
         if (pending) return
         setPending(true)
         setError(false)
         try {
-            await request(extensionMethods.decision, { message_id: messageID, action_id: actionID, decision }, "POST")
+            const result = await request<{ status?: string }>(extensionMethods.decision,
+                { message_id: messageID, action_id: actionID, decision }, "POST")
+            if (active.current && isDecisionPending(result?.status)) {
+                setSubmittedAction(actionID)
+                setCheckDecisions(true)
+            }
         } catch {
             if (active.current) setError(true)
         } finally {
@@ -103,11 +136,11 @@ export function MessageCard({ messageID, request, translate, buttonClassName }: 
             <strong>{action.label}</strong>
             {action.details != null && <ValueBlock value={action.details} />}
             {action.status && <span role="status">{translate(action.status)}</span>}
-            {action.can_decide && <div style={group}>
+            {(action.can_decide || (submittedAction === action.id && isDecisionPending(action.status))) && <div style={group}>
                 <button type="button" className={buttonClassName} data-testid="raven-action-confirm"
-                    disabled={pending} onClick={() => void decide(action.id, "confirm")}>{translate("Confirm")}</button>
+                    disabled={pending || isDecisionPending(action.status)} onClick={() => void decide(action.id, "confirm")}>{translate("Confirm")}</button>
                 <button type="button" className={buttonClassName} data-testid="raven-action-reject"
-                    disabled={pending} onClick={() => void decide(action.id, "reject")}>{translate("Decline")}</button>
+                    disabled={pending || isDecisionPending(action.status)} onClick={() => void decide(action.id, "reject")}>{translate("Decline")}</button>
             </div>}
         </div>)}
     </section>
