@@ -17,21 +17,23 @@ class TestPermissions(IntegrationTestCase):
 
 	def setUp(self):
 
-		# test is a Raven Admin, test1 and test 3 are Raven Users, test2 is neither
-
+		# Frappe fixtures may be disabled. Saving each User updates the linked
+		# Raven profile before the role and membership checks in this transaction.
 		user = frappe.get_doc("User", "test@example.com")
-		user.add_roles("Raven Admin")
-		user.add_roles("Raven User")
+		user.enabled = 1
+		user.add_roles("Raven Admin", "Raven User")
 
 		user1 = frappe.get_doc("User", "test1@example.com")
+		user1.enabled = 1
 		user1.add_roles("Raven User")
 		user1.remove_roles("Raven Admin")
 
 		user2 = frappe.get_doc("User", "test2@example.com")
-		user2.remove_roles("Raven Admin")
-		user2.remove_roles("Raven User")
+		user2.enabled = 1
+		user2.remove_roles("Raven Admin", "Raven User")
 
 		user3 = frappe.get_doc("User", "test3@example.com")
+		user3.enabled = 1
 		user3.add_roles("Raven User")
 
 	def tearDown(self):
@@ -538,7 +540,13 @@ class TestPermissions(IntegrationTestCase):
 		# Channel autoname slugs the workspace name.
 		self.assertEqual(test_channel.name, "test-workspace-test-channel")
 
+		frappe.set_user("test1@example.com")
+		with self.assertRaises(frappe.PermissionError):
+			test_channel.delete()
+
+		frappe.set_user("test@example.com")
 		test_channel.delete()
+		self.assertFalse(frappe.db.exists("Raven Channel", test_channel.name))
 
 		# Test1 should not be able to create a channel since they are not a member of the workspace
 		frappe.set_user("test1@example.com")
