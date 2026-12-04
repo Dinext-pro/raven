@@ -8,17 +8,20 @@ run_id="$("$python" -c 'import secrets; print(secrets.token_hex(10))')"
 export CYPRESS_dictationUser="raven-dictation-ui-$run_id@example.invalid"
 export CYPRESS_dictationPassword="$("$python" -c 'import secrets; print(secrets.token_urlsafe(24))')"
 export CYPRESS_dictationSubject="Raven dictation failure test $run_id"
+export ELECTRON_EXTRA_LAUNCH_ARGS="${ELECTRON_EXTRA_LAUNCH_ARGS:+$ELECTRON_EXTRA_LAUNCH_ARGS }--disable-gpu --disable-dev-shm-usage"
 
 fixture() {
   (
     cd "$bench_root/sites"
     "$python" - "$1" <<'PY'
+import json
 import os
 import sys
 import time
 
 import frappe
 from frappe.utils.password import update_password
+from frappe.sessions import clear_sessions
 
 email = os.environ["CYPRESS_dictationUser"]
 subject = os.environ["CYPRESS_dictationSubject"]
@@ -35,20 +38,26 @@ try:
             "language": "ru",
             "send_welcome_email": 0,
             "user_type": "System User",
+            "onboarding_status": json.dumps({"Dinext Workspace Orientation": {"is_complete": True}}),
         }).insert(ignore_permissions=True)
         user.add_roles("System Manager", "Raven User", "Raven Admin", "Projects User")
         frappe.db.set_value("Raven User", {"user": email}, "onboarded", 1)
         update_password(email, os.environ["CYPRESS_dictationPassword"])
         frappe.db.commit()
     else:
+        clear_sessions(user=email, keep_current=False, force=True)
         for attempt in range(3):
             try:
                 channels = frappe.get_all(
-                    "Raven Channel", filters={"channel_name": subject, "type": "Private"}, pluck="name"
+                    "Raven Channel",
+                    filters={"channel_name": ["like", subject + " %"], "type": "Private"},
+                    pluck="name",
                 )
                 for name in channels:
                     frappe.delete_doc("Raven Channel", name, force=True, ignore_permissions=True)
-                tasks = frappe.get_all("Task", filters={"subject": subject, "owner": email}, pluck="name")
+                tasks = frappe.get_all(
+                    "Task", filters={"subject": ["like", subject + " %"], "owner": email}, pluck="name"
+                )
                 for name in tasks:
                     frappe.delete_doc("Task", name, force=True, ignore_permissions=True)
                 if frappe.db.exists("User", email):
@@ -71,4 +80,6 @@ trap 'fixture cleanup' EXIT
 fixture create
 
 cd "$bench_root"
-bench --site localhost run-ui-tests raven --headless --browser electron --spec cypress/integration/dictation-failures.js
+specs=cypress/integration/dictation-failures.js,cypress/integration/dictation-desk.js
+specs="$specs,cypress/integration/message-card-mobile.js,cypress/integration/message-card-desk.js"
+bench --site localhost run-ui-tests raven --headless --browser electron --spec "$specs"
