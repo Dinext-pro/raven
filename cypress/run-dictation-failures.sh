@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Run from the installed Raven checkout with bench, Node and Cypress available.
+# Set RAVEN_UI_QA_PROJECT to select another existing synthetic project.
 set -euo pipefail
 
 bench_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)"
@@ -8,6 +9,7 @@ run_id="$("$python" -c 'import secrets; print(secrets.token_hex(10))')"
 export CYPRESS_dictationUser="raven-dictation-ui-$run_id@example.invalid"
 export CYPRESS_dictationPassword="$("$python" -c 'import secrets; print(secrets.token_urlsafe(24))')"
 export CYPRESS_dictationSubject="Raven dictation failure test $run_id"
+export CYPRESS_dictationProject="${RAVEN_UI_QA_PROJECT:-QA-AI-FA85F4EA}"
 export ELECTRON_EXTRA_LAUNCH_ARGS="${ELECTRON_EXTRA_LAUNCH_ARGS:+$ELECTRON_EXTRA_LAUNCH_ARGS }--disable-gpu --disable-dev-shm-usage"
 
 fixture() {
@@ -25,12 +27,14 @@ from frappe.sessions import clear_sessions
 
 email = os.environ["CYPRESS_dictationUser"]
 subject = os.environ["CYPRESS_dictationSubject"]
+project_name = os.environ["CYPRESS_dictationProject"]
 
 frappe.init("localhost")
 frappe.connect()
 frappe.set_user("Administrator")
 try:
     if sys.argv[1] == "create":
+        project = frappe.get_doc("Project", project_name)
         user = frappe.get_doc({
             "doctype": "User",
             "email": email,
@@ -40,7 +44,16 @@ try:
             "user_type": "System User",
             "onboarding_status": json.dumps({"Dinext Workspace Orientation": {"is_complete": True}}),
         }).insert(ignore_permissions=True)
-        user.add_roles("System Manager", "Raven User", "Raven Admin", "Projects User")
+        user.add_roles("System Manager", "Raven User", "Raven Admin", "Projects User", "Dinext_User")
+        frappe.get_doc({
+            "doctype": "User Permission", "user": email, "allow": "Project", "for_value": project_name,
+        }).insert(ignore_permissions=True)
+        project.append("custom_ts_details", {
+            "pt_role": "QA Engineer", "pt_participant_type": "User", "pt_participant": email,
+            "allow_approval": 0, "pt_allow_pss": 0,
+        }).db_insert()
+        frappe.clear_document_cache("Project", project_name)
+        frappe.clear_cache(user=email)
         frappe.db.set_value("Raven User", {"user": email}, "onboarded", 1)
         update_password(email, os.environ["CYPRESS_dictationPassword"])
         frappe.db.commit()
@@ -56,10 +69,17 @@ try:
                 for name in channels:
                     frappe.delete_doc("Raven Channel", name, force=True, ignore_permissions=True)
                 tasks = frappe.get_all(
-                    "Task", filters={"subject": ["like", subject + " %"], "owner": email}, pluck="name"
+                    "Task", filters={"subject": ["like", subject + " %"], "owner": email, "project": project_name},
+                    pluck="name",
                 )
                 for name in tasks:
                     frappe.delete_doc("Task", name, force=True, ignore_permissions=True)
+                frappe.db.delete("Project Team Details", {
+                    "parent": project_name, "parenttype": "Project", "parentfield": "custom_ts_details",
+                    "pt_participant_type": "User", "pt_participant": email,
+                })
+                frappe.db.delete("User Permission", {"user": email, "allow": "Project", "for_value": project_name})
+                frappe.clear_document_cache("Project", project_name)
                 if frappe.db.exists("User", email):
                     frappe.delete_doc("User", email, force=True, ignore_permissions=True)
                 frappe.db.commit()

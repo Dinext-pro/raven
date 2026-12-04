@@ -16,17 +16,19 @@ export function useConversationFixture(label) {
   before(() => {
     const password = Cypress.env('dictationPassword')
     const subjectPrefix = Cypress.env('dictationSubject')
-    expect(Boolean(testUser && password && subjectPrefix), 'fixture from cypress/run-dictation-failures.sh').to.eq(true)
+    const project = Cypress.env('dictationProject')
+    expect(Boolean(testUser && password && subjectPrefix && project), 'fixture from cypress/run-dictation-failures.sh').to.eq(true)
     const subject = subjectPrefix + ' ' + label
     cy.task('ravenUiPhase', label + ': sign in')
     cy.loginUpgrade(testUser, password)
     cy.visit('/raven')
     cy.window().its('csrf_token').then((token) => { csrf = token })
-    cy.then(() => call('frappe.client.insert', { doc: { doctype: 'Task', subject } })).then(({ name }) =>
-      call('dinext_raven.document_channels.api.create_document_channel', {
-        doctype: 'Task', name, channel_name: subject, channel_type: 'Private',
-      }),
-    ).then((value) => { channel = value })
+    cy.then(() => call('frappe.client.insert', { doc: { doctype: 'Task', subject, project } })).then((task) => {
+      expect(task.project, 'QA fixture project').to.eq(project)
+      return call('dinext_raven.document_channels.api.create_document_channel', {
+        doctype: 'Task', name: task.name, channel_name: subject, channel_type: 'Private',
+      })
+    }).then((value) => { channel = value })
     cy.task('ravenUiPhase', label + ': fixture channel ready')
   })
 
