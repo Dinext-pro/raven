@@ -7,7 +7,8 @@ import frappe
 from bs4 import BeautifulSoup, Comment
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import get_datetime, get_system_timezone
+from frappe.realtime import get_doc_room
+from frappe.utils import cint, get_datetime, get_system_timezone
 from pytz import timezone, utc
 
 from raven.api.raven_channel import get_peer_user_id_from_dm_users
@@ -934,7 +935,7 @@ class RavenMessage(Document):
 						"link_doctype": self.link_doctype,
 						"link_document": self.link_document,
 						"message_reactions": self.message_reactions,
-						"is_bot_message": self.is_bot_message,
+						"is_bot_message": cint(self.is_bot_message),
 						"bot": self.bot,
 						"hide_link_preview": self.hide_link_preview,
 						"blurhash": self.blurhash,
@@ -946,7 +947,8 @@ class RavenMessage(Document):
 				docname=self.channel_id,
 			)
 		else:
-			after_commit = False
+			# Bot extensions can link this message to a protected receipt later in the same transaction.
+			after_commit = bool(self.is_bot_message)
 			if self.message_type == "File" or self.message_type == "Image":
 				# If the message is a file or an image, then we need to wait for the file to be uploaded
 				after_commit = True
@@ -994,7 +996,7 @@ class RavenMessage(Document):
 						"image_width": self.image_width,
 						"image_height": self.image_height,
 						"name": self.name,
-						"is_bot_message": self.is_bot_message,
+						"is_bot_message": cint(self.is_bot_message),
 						"bot": self.bot,
 						"hide_link_preview": self.hide_link_preview,
 						"blurhash": self.blurhash,
@@ -1006,6 +1008,8 @@ class RavenMessage(Document):
 				doctype="Raven Channel",
 				# Adding this to automatically add the room for the event via Frappe
 				docname=self.channel_id,
+				# Frappe otherwise routes task-bound sends to the progress room immediately.
+				room=get_doc_room("Raven Channel", self.channel_id) if self.is_bot_message else None,
 				after_commit=after_commit,
 			)
 
