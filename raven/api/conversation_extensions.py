@@ -1,0 +1,47 @@
+import frappe
+from frappe import _
+
+
+def _resolve(hook: str, **kwargs):
+	for handler in frappe.get_hooks(hook):
+		result = frappe.get_attr(handler)(**kwargs)
+		if result is not None:
+			return result
+	return None
+
+
+@frappe.whitelist(methods=["POST"])
+def get_message_card(message_id: str):
+	frappe.has_permission("Raven Message", doc=message_id, ptype="read", throw=True)
+	return _resolve("raven_message_card", message_id=message_id)
+
+
+@frappe.whitelist(methods=["POST"])
+def decide_message_action(message_id: str, action_id: str, decision: str):
+	if decision not in ("confirm", "reject"):
+		raise frappe.ValidationError(_("Invalid message action"))
+	frappe.has_permission("Raven Message", doc=message_id, ptype="read", throw=True)
+	result = _resolve(
+		"raven_message_decision", message_id=message_id, action_id=action_id, decision=decision
+	)
+	if result is None:
+		frappe.throw(_("This message action is unavailable"))
+	return result
+
+
+@frappe.whitelist(methods=["GET"])
+def get_dictation_settings():
+	return _resolve("raven_dictation_settings") or {"enabled": False}
+
+
+@frappe.whitelist(methods=["POST"])
+def transcribe_draft(channel_id: str, filename: str, b64data: str):
+	frappe.has_permission("Raven Channel", doc=channel_id, ptype="read", throw=True)
+	if not get_dictation_settings().get("enabled"):
+		frappe.throw(_("Dictation is unavailable"))
+	result = _resolve(
+		"raven_transcribe_draft", channel_id=channel_id, filename=filename, b64data=b64data
+	)
+	if result is None:
+		frappe.throw(_("Dictation is unavailable"))
+	return result

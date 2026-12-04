@@ -4,6 +4,7 @@ import Avatar from '../../../common/Avatar'
 import ImageMessageBlock from './renderers/ImageMessageBlock'
 import TiptapRenderer from './renderers/TiptapRenderer'
 import FileMessageBlock from './renderers/FileMessageBlock'
+import { DeskMessageCard } from '../conversationExtensions'
 const MessageItem = ({ message }) => {
 
     const { name, owner: userID, creation: timestamp, message_reactions, is_continuation, is_reply, linked_message } = message
@@ -23,6 +24,7 @@ const MessageItem = ({ message }) => {
 
                 {/* Show message according to type */}
                 <MessageContent message={message} user={user} />
+                {Boolean(message.is_bot_message) && <DeskMessageCard messageID={message.name} /> }
 
                 {/** TODO: Show message reactions */}
             </div>

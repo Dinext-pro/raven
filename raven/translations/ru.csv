@@ -46,3 +46,19 @@ You're not a member of this channel.,Вы не участник этого ка�
 {0} created this thread.,{0} создал обсуждение.
 {0} joined.,{0} присоединился к каналу.
 {0} left.,{0} покинул канал.
+Message details,Подробности сообщения,
+Confirm,Подтвердить,
+Decline,Отклонить,
+The decision could not be saved. Check the current status and try again.,Не удалось сохранить решение. Проверьте текущий статус и попробуйте ещё раз.,
+Start dictation,Начать диктовку,
+Dictate,Диктовать,
+Stop and transcribe,Завершить запись,
+Cancel,Отменить,
+Transcribing…,Распознаём речь…,
+No speech was detected.,Речь не распознана.,
+Dictation failed. Try again.,Не удалось распознать речь. Попробуйте ещё раз.,
+This browser cannot record audio here.,Запись звука недоступна в этом браузере.,
+Could not access the microphone. Check your browser permissions.,Нет доступа к микрофону. Проверьте разрешения браузера.,
+Invalid message action,Недопустимое действие с сообщением,
+This message action is unavailable,Действие с сообщением недоступно,
+Dictation is unavailable,Диктовка недоступна,

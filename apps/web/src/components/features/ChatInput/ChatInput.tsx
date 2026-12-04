@@ -9,6 +9,7 @@ import { Type, Lock } from "lucide-react"
 import { InputFileList, AddFileButton } from "./InputFiles"
 import SendButton from "./SendButton"
 import { MentionButton } from "./MentionButton"
+import { WebDictation } from "@components/features/conversation-extensions/WebConversationExtensions"
 import { EmojiPickerButton } from "./EmojiPickerButton"
 import { CreatePollDialog } from "./CreatePollDialog"
 import { uploadedFilesAtom, uploadingFilesAtom, pendingSendAtom, preparingFilesAtom, useAttachFile } from "./useFileInput"
@@ -484,6 +485,7 @@ const ChatInput = forwardRef<HTMLFormElement, ChatInputProps>(({ channelID, isDi
                             <div className={cn("flex items-end gap-0 pe-2 ps-1 py-2 border-t border-outline-gray-2 bg-surface-base mb-[var(--keyboard-height,0px)]", isMobile && !keyboardOpen && "standalone:pb-[max(var(--inset-bottom),0.75rem)]")}>
                                 <div className="flex items-center justify-center h-10">
                                     <MobileComposerActions channelID={channelID} />
+                                    {editor && <WebDictation key={channelID} channelID={channelID} editor={editor} />}
                                 </div>
                                 <div className="flex-1 min-w-0 dark:bg-surface-elevation-2 bg-surface-gray-1 rounded-2xl [&_.tiptap]:min-h-10 [&_.tiptap]:max-h-64 [&_.tiptap]:overflow-y-auto [&_.tiptap]:py-2">
                                     <EditorContent editor={editor} />
@@ -533,6 +535,7 @@ const ChatInput = forwardRef<HTMLFormElement, ChatInputProps>(({ channelID, isDi
                                     <Separator orientation="vertical" className="mx-1 h-4!" />
                                     {editor && <MentionButton editor={editor} />}
                                     {editor && <EmojiPickerButton editor={editor} />}
+                                    {editor && <WebDictation key={channelID} channelID={channelID} editor={editor} />}
                                     <Separator orientation="vertical" className="mx-1 h-4!" />
                                     <CreatePollDialog channelID={channelID} />
                                     <AttachFrappeDocumentDialog channelID={channelID} />

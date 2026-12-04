@@ -1,0 +1,31 @@
+import React, { useEffect, useRef, useState } from "react"
+import { MessageCard } from "../../../../conversation_extensions/MessageCard"
+import { DictationControls } from "../../../../conversation_extensions/DictationControls"
+
+const buttonClassName = "btn btn-default btn-sm"
+
+function request(method, args, type) {
+    return frappe.call({ method, args, type, silent: true }).then((result) => result.message)
+}
+
+export function DeskMessageCard({ messageID }) {
+    const anchor = useRef(null)
+    const [visible, setVisible] = useState(false)
+
+    useEffect(() => {
+        if (!anchor.current) return
+        const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting))
+        observer.observe(anchor.current)
+        return () => observer.disconnect()
+    }, [])
+
+    return <div ref={anchor}>
+        {visible && <MessageCard key={messageID} messageID={messageID} request={request} translate={__}
+            buttonClassName={buttonClassName} />}
+    </div>
+}
+
+export function DeskDictation({ channelID, onText }) {
+    return <DictationControls channelID={channelID} request={request} translate={__} onText={onText}
+        buttonClassName={buttonClassName} />
+}
