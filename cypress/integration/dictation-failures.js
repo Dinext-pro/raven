@@ -152,7 +152,15 @@ describe('Raven conversation extensions on installed surfaces', { testIsolation:
           })
         }).click()
       }
-      cy.contains(scope + '[role="status"]', failures[failure]).should('be.visible')
+      const dictationStatus = () => cy.contains(scope + '[role="status"]', failures[failure])
+      dictationStatus().should('exist')
+      if (isDesk) {
+        cy.get('body').then(($body) => {
+          const close = $body.find('.modal:visible').has('.msgprint').find('.btn-modal-close')
+          if (close.length) cy.wrap(close.first()).click()
+        })
+      }
+      dictationStatus().should('be.visible')
 
       if (callsProvider) {
         cy.wait('@transcribe').its('response.statusCode').should('eq', statusCode)
