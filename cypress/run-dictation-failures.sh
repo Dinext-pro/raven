@@ -75,11 +75,23 @@ PY
   )
 }
 
+case "${1:-all}" in
+  all)
+    specs=cypress/integration/dictation-failures.js,cypress/integration/dictation-desk.js
+    specs="$specs,cypress/integration/message-card-mobile.js,cypress/integration/message-card-desk.js"
+    ;;
+  desk-card)
+    specs=cypress/integration/message-card-desk.js
+    ;;
+  *)
+    echo "Usage: $0 [all|desk-card]" >&2
+    exit 2
+    ;;
+esac
+
 curl --fail --location --silent --show-error --max-time 15 --output /dev/null http://localhost:8000/raven
 trap 'fixture cleanup' EXIT
 fixture create
 
 cd "$bench_root"
-specs=cypress/integration/dictation-failures.js,cypress/integration/dictation-desk.js
-specs="$specs,cypress/integration/message-card-mobile.js,cypress/integration/message-card-desk.js"
-bench --site localhost run-ui-tests raven --headless --browser electron --spec "$specs"
+RAVEN_CONVERSATION_TESTS=1 bench --site localhost run-ui-tests raven --headless --browser electron --spec "$specs"

@@ -8,7 +8,9 @@ export function registerCardTests(fixture, surfaces) {
       const channel = fixture.channel
       const scope = isDesk ? '.raven-chat ' : ''
       if (!isDesk) cy.viewport(390, 844)
+      const phase = (step) => cy.task('ravenUiPhase', surface + ' card: ' + step)
 
+      phase('insert message')
       cy.then(() => call('frappe.client.insert', {
         doc: {
           doctype: 'Raven Message', channel_id: channel.name, message_type: 'Text',
@@ -34,13 +36,16 @@ export function registerCardTests(fixture, surfaces) {
           req.reply({ body: { message: { status: action.status } } })
         }).as('decision')
 
-        cy.visit(isDesk ? '/app' : channel.route, isDesk ? { timeout: 120000 } : {})
+        phase('open conversation')
+        cy.visit(isDesk ? '/app/dinext' : channel.route, isDesk ? { timeout: 120000 } : {})
         if (isDesk) openDeskWidget(channel)
+        phase('conversation open')
         cy.wait('@card').then((interception) => {
           expect(requestBody(interception).message_id).to.eq(messageID)
         })
         const card = scope + '[data-testid="raven-message-card"]'
         cy.get(card).should('contain.text', 'Synthetic card details')
+        phase('card visible')
 
         for (const [action, decision] of [[actions[0], 'confirm'], [actions[1], 'reject']]) {
           cy.contains(card + ' strong', action.label).parent()

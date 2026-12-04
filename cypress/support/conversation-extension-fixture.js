@@ -18,6 +18,7 @@ export function useConversationFixture(label) {
     const subjectPrefix = Cypress.env('dictationSubject')
     expect(Boolean(testUser && password && subjectPrefix), 'fixture from cypress/run-dictation-failures.sh').to.eq(true)
     const subject = subjectPrefix + ' ' + label
+    cy.task('ravenUiPhase', label + ': sign in')
     cy.loginUpgrade(testUser, password)
     cy.visit('/raven')
     cy.window().its('csrf_token').then((token) => { csrf = token })
@@ -26,6 +27,7 @@ export function useConversationFixture(label) {
         doctype: 'Task', name, channel_name: subject, channel_type: 'Private',
       }),
     ).then((value) => { channel = value })
+    cy.task('ravenUiPhase', label + ': fixture channel ready')
   })
 
   after(() => cy.leaveUpgradeApp())
