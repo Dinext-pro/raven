@@ -364,4 +364,14 @@ def create_thread(message_id: str):
 	thread_message.is_thread = 1
 	thread_message.save(ignore_permissions=True)
 
-	return {"channel_id": thread_message.channel_id, "thread_id": thread_channel.name}
+	# The composer opens immediately. Return the rows this transaction just created,
+	# including the creator and mentioned users, independent of earlier roster reads.
+	members = get_channel_members(thread_channel.name, use_cache=False)
+	return {
+		"channel_id": thread_message.channel_id,
+		"thread_id": thread_channel.name,
+		"members": {
+			user: {"is_admin": member.is_admin, "channel_member_name": member.name}
+			for user, member in members.items()
+		},
+	}

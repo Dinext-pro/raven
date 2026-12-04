@@ -2,7 +2,7 @@ import frappe
 from raven.tests import RavenTestCase as IntegrationTestCase
 
 from raven.api.raven_channel import create_channel, create_direct_message_channel
-from raven.api.raven_message import get_messages_with_dates
+from raven.api.raven_message import get_messages_with_dates, send_message_with_attachments
 from raven.api.threads import create_thread
 from raven.api.workspaces import join_workspace
 from raven.utils import get_channel_member, get_workspace_member
@@ -476,6 +476,42 @@ class TestPermissions(IntegrationTestCase):
 		# Test 3 should not be able to read the workspace member
 		frappe.set_user("test3@example.com")
 		self.assertFalse(frappe.has_permission(test1_workspace_member, ptype="read"))
+
+	def test_created_thread_returns_current_members(self):
+		tag = frappe.generate_hash(length=10)
+		author, creator = [f"raven-thread-{tag}-{n}@example.invalid" for n in (1, 2)]
+		for user in (author, creator):
+			frappe.get_doc({
+				"doctype": "User", "email": user, "first_name": "Thread QA", "enabled": 1,
+				"send_welcome_email": 0, "roles": [{"role": "Raven User"}],
+			}).insert(ignore_permissions=True)
+
+		frappe.set_user(author)
+		workspace = self.create_test_workspace(workspace_type="Private")
+		workspace.workspace_name = "Raven thread QA " + frappe.generate_hash(length=8)
+		workspace.insert(ignore_permissions=True)
+		frappe.get_doc({
+			"doctype": "Raven Workspace Member", "workspace": workspace.name, "user": creator,
+		}).insert(ignore_permissions=True)
+		channel = self.create_test_channel(channel_type="Private", workspace_name=workspace.name).insert(ignore_permissions=True)
+		frappe.get_doc({
+			"doctype": "Raven Channel Member", "channel_id": channel.name, "user_id": creator,
+		}).insert(ignore_permissions=True)
+		source = send_message_with_attachments(
+			channel.name, content="<p>Thread roster test</p>", send_silently=True,
+		)[-1]
+
+		frappe.set_user(creator)
+		created = create_thread(source.name)
+		self.assertEqual(created["thread_id"], source.name)
+		self.assertEqual(created["channel_id"], channel.name)
+		self.assertEqual(set(created["members"]), {author, creator})
+		self.assertEqual(created["members"][creator]["is_admin"], 1)
+		for user, meta in created["members"].items():
+			self.assertEqual(
+				frappe.db.get_value("Raven Channel Member", meta["channel_member_name"], ["channel_id", "user_id"]),
+				(source.name, user),
+			)
 
 	def test_channel_create_permissions(self):
 		"""
