@@ -1,3 +1,4 @@
+from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -8,9 +9,9 @@ from raven.api import conversation_extensions as api
 
 class TestConversationExtensions(TestCase):
 	def setUp(self):
-		flags = patch.object(frappe.local, "flags", frappe._dict(in_test=True), create=True)
-		flags.start()
-		self.addCleanup(flags.stop)
+		request_context = patch.object(frappe, "local", SimpleNamespace(flags=frappe._dict(in_test=True)))
+		request_context.start()
+		self.addCleanup(request_context.stop)
 
 	def test_absent_provider_leaves_dictation_disabled(self):
 		with patch.object(frappe, "get_hooks", return_value=[]):
