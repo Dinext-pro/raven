@@ -44,7 +44,8 @@ try:
             "user_type": "System User",
             "onboarding_status": json.dumps({"Dinext Workspace Orientation": {"is_complete": True}}),
         }).insert(ignore_permissions=True)
-        user.add_roles("System Manager", "Raven User", "Raven Admin", "Projects User", "Dinext_User")
+        # Dinext_User can create Tasks; the team lead role provides the Project read permission.
+        user.add_roles("System Manager", "Raven User", "Raven Admin", "Projects User", "Dinext_User", "Dinext_Team_Lead")
         frappe.get_doc({
             "doctype": "User Permission", "user": email, "allow": "Project", "for_value": project_name,
         }).insert(ignore_permissions=True)
@@ -61,19 +62,17 @@ try:
         clear_sessions(user=email, keep_current=False, force=True)
         for attempt in range(3):
             try:
-                channels = frappe.get_all(
-                    "Raven Channel",
-                    filters={"channel_name": ["like", subject + " %"], "type": "Private"},
-                    pluck="name",
-                )
-                for name in channels:
-                    frappe.delete_doc("Raven Channel", name, force=True, ignore_permissions=True)
                 tasks = frappe.get_all(
                     "Task", filters={"subject": ["like", subject + " %"], "owner": email, "project": project_name},
                     pluck="name",
                 )
-                for name in tasks:
-                    frappe.delete_doc("Task", name, force=True, ignore_permissions=True)
+                for task in tasks:
+                    channels = frappe.get_all("Raven Channel", filters={
+                        "linked_doctype": "Task", "linked_document": task, "owner": email, "type": "Private",
+                    }, pluck="name")
+                    for channel in channels:
+                        frappe.delete_doc("Raven Channel", channel, force=True, ignore_permissions=True)
+                    frappe.delete_doc("Task", task, force=True, ignore_permissions=True)
                 frappe.db.delete("Project Team Details", {
                     "parent": project_name, "parenttype": "Project", "parentfield": "custom_ts_details",
                     "pt_participant_type": "User", "pt_participant": email,
