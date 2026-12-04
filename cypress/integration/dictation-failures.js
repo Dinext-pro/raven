@@ -54,8 +54,12 @@ function pasteMention(user) {
   })
 }
 
-function openDeskWidget(channel) {
+function openDeskWidget(channel, skipOrientation = false) {
   cy.window().its('frappe.boot.show_raven_chat_on_desk').should('be.ok')
+  if (skipOrientation) {
+    cy.contains(/^(Пропустить|Skip)$/).should('be.visible').click()
+    cy.get('#driver-page-overlay').should('not.exist')
+  }
   cy.get('.raven-chat .raven-logo').should('be.visible').click()
   cy.contains('.raven-chat .raven-channel-list-item', channel.channel_name).click()
   cy.get('.raven-chat .raven-content-container').should('have.attr', 'data-channel', channel.name)
@@ -67,7 +71,7 @@ function requestBody(interception) {
 }
 
 // Each scenario reloads its surface, retaining only the test account's fixture session.
-describe('Raven keeps conversation drafts usable when dictation fails', { testIsolation: false }, () => {
+describe('Raven conversation extensions on installed surfaces', { testIsolation: false }, () => {
   let fixture
   let csrf
   const testUser = Cypress.env('dictationUser')
@@ -131,7 +135,7 @@ describe('Raven keeps conversation drafts usable when dictation fails', { testIs
       })
 
       if (isDesk) {
-        openDeskWidget(fixture)
+        openDeskWidget(fixture, true)
         cy.get(enter).type('@' + testUser + ' ' + text)
       } else {
         cy.get(enter).click()
@@ -176,6 +180,60 @@ describe('Raven keeps conversation drafts usable when dictation fails', { testIs
         const content = isDesk ? payload.text : payload.content
         expect(content).to.include(text)
         expect(content).to.include(isDesk ? '@' + testUser : 'data-type="userMention"')
+      })
+    })
+  }
+
+  for (const surface of ['mobile web', 'Desk']) {
+    it(`${surface} sends confirm and decline with the original message and action IDs`, () => {
+      const isDesk = surface === 'Desk'
+      const scope = isDesk ? '.raven-chat ' : ''
+      if (!isDesk) cy.viewport(390, 844)
+
+      cy.then(() => call('frappe.client.insert', {
+        doc: {
+          doctype: 'Raven Message', channel_id: fixture.name, message_type: 'Text',
+          text: '<p>Raven card test message</p>', is_bot_message: 1, bot: testUser,
+        },
+      })).then(({ name: messageID }) => {
+        const actions = [
+          { id: 'fixture-apply', label: 'Fixture approval', status: 'Pending', can_decide: true },
+          { id: 'fixture-decline', label: 'Fixture decline', status: 'Pending', can_decide: true },
+        ]
+        cy.intercept('POST', extensions + 'get_message_card', (req) => {
+          const { message_id } = requestBody({ request: req })
+          if (message_id !== messageID) return req.reply({ body: { message: null } })
+          req.alias = 'card'
+          req.reply({ body: { message: { text: 'Synthetic card details', protected: true, actions } } })
+        })
+        cy.intercept('POST', extensions + 'decide_message_action', (req) => {
+          const { action_id, decision } = requestBody({ request: req })
+          const action = actions.find(({ id }) => id === action_id)
+          if (!action) return req.reply({ statusCode: 400 })
+          action.can_decide = false
+          action.status = decision === 'confirm' ? 'Applied' : 'Declined'
+          req.reply({ body: { message: { status: action.status } } })
+        }).as('decision')
+
+        cy.visit(isDesk ? '/app' : fixture.route)
+        if (isDesk) openDeskWidget(fixture)
+        cy.wait('@card').then((interception) => {
+          expect(requestBody(interception).message_id).to.eq(messageID)
+        })
+        const card = scope + '[data-testid="raven-message-card"]'
+        cy.get(card).should('contain.text', 'Synthetic card details')
+
+        for (const [action, decision] of [[actions[0], 'confirm'], [actions[1], 'reject']]) {
+          cy.contains(card + ' strong', action.label).parent()
+            .find(`[data-testid="raven-action-${decision}"]`).should('be.visible').click()
+          cy.wait('@decision').then((interception) => {
+            expect(requestBody(interception)).to.include({
+              message_id: messageID, action_id: action.id, decision,
+            })
+          })
+          cy.contains(card + ' strong', action.label).parent()
+            .find(`[data-testid="raven-action-${decision}"]`).should('not.exist')
+        }
       })
     })
   }
