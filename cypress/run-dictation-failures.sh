@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Run from the installed Raven checkout with bench, Node and Cypress available.
+set -euo pipefail
+
+bench_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)"
+python="$bench_root/env/bin/python"
+run_id="$("$python" -c 'import secrets; print(secrets.token_hex(10))')"
+export CYPRESS_dictationUser="raven-dictation-ui-$run_id@example.invalid"
+export CYPRESS_dictationPassword="$("$python" -c 'import secrets; print(secrets.token_urlsafe(24))')"
+export CYPRESS_dictationSubject="Raven dictation failure test $run_id"
+
+fixture() {
+  (
+    cd "$bench_root/sites"
+    "$python" - "$1" <<'PY'
+import os
+import sys
+import time
+
+import frappe
+from frappe.utils.password import update_password
+
+email = os.environ["CYPRESS_dictationUser"]
+subject = os.environ["CYPRESS_dictationSubject"]
+
+frappe.init("localhost")
+frappe.connect()
+frappe.set_user("Administrator")
+try:
+    if sys.argv[1] == "create":
+        user = frappe.get_doc({
+            "doctype": "User",
+            "email": email,
+            "first_name": "Raven Dictation UI",
+            "language": "ru",
+            "send_welcome_email": 0,
+            "user_type": "System User",
+        }).insert(ignore_permissions=True)
+        user.add_roles("System Manager", "Raven User", "Raven Admin", "Projects User")
+        frappe.db.set_value("Raven User", {"user": email}, "onboarded", 1)
+        update_password(email, os.environ["CYPRESS_dictationPassword"])
+        frappe.db.commit()
+    else:
+        for attempt in range(3):
+            try:
+                channels = frappe.get_all(
+                    "Raven Channel", filters={"channel_name": subject, "type": "Private"}, pluck="name"
+                )
+                for name in channels:
+                    frappe.delete_doc("Raven Channel", name, force=True, ignore_permissions=True)
+                tasks = frappe.get_all("Task", filters={"subject": subject, "owner": email}, pluck="name")
+                for name in tasks:
+                    frappe.delete_doc("Task", name, force=True, ignore_permissions=True)
+                if frappe.db.exists("User", email):
+                    frappe.delete_doc("User", email, force=True, ignore_permissions=True)
+                frappe.db.commit()
+                break
+            except frappe.QueryTimeoutError:
+                frappe.db.rollback()
+                if attempt == 2:
+                    raise
+                time.sleep(1)
+finally:
+    frappe.destroy()
+PY
+  )
+}
+
+curl --fail --location --silent --show-error --max-time 15 --output /dev/null http://localhost:8000/raven
+trap 'fixture cleanup' EXIT
+fixture create
+
+cd "$bench_root"
+bench --site localhost run-ui-tests raven --headless --browser electron --spec cypress/integration/dictation-failures.js

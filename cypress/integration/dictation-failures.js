@@ -3,7 +3,6 @@ const extensions = api + 'raven.api.conversation_extensions.'
 const start = '[data-testid="raven-dictation-start"]'
 const stop = '[data-testid="raven-dictation-stop"]'
 const editor = '[data-raven-editor] .ProseMirror[contenteditable="true"]'
-const mention = '<span data-type="userMention" data-id="Administrator" data-label="Administrator" data-mention-suggestion-char="@">@Administrator</span>'
 const failures = {
   denied: /Could not access the microphone|Нет доступа к микрофону/i,
   unsupported: /This browser cannot record audio here|Запись звука недоступна/i,
@@ -43,13 +42,23 @@ function stubMicrophone(win, mode, recording) {
   }
 }
 
-function pasteMention() {
+function pasteMention(user) {
   cy.get(editor).then(($editor) => {
     const win = $editor[0].ownerDocument.defaultView
     const clipboardData = new win.DataTransfer()
-    clipboardData.setData('text/html', '<p>' + mention + ' </p>')
+    const mention = win.document.createElement('span')
+    Object.assign(mention.dataset, { type: 'userMention', id: user, label: user, mentionSuggestionChar: '@' })
+    mention.textContent = '@' + user
+    clipboardData.setData('text/html', '<p>' + mention.outerHTML + ' </p>')
     $editor[0].dispatchEvent(new win.ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }))
   })
+}
+
+function openDeskWidget(channel) {
+  cy.window().its('frappe.boot.show_raven_chat_on_desk').should('be.ok')
+  cy.get('.raven-chat .raven-logo').should('be.visible').click()
+  cy.contains('.raven-chat .raven-channel-list-item', channel.channel_name).click()
+  cy.get('.raven-chat .raven-content-container').should('have.attr', 'data-channel', channel.name)
 }
 
 function requestBody(interception) {
@@ -57,10 +66,11 @@ function requestBody(interception) {
   return typeof body === 'string' ? Object.fromEntries(new URLSearchParams(body)) : body
 }
 
-describe('Raven keeps conversation drafts usable when dictation fails', () => {
+// Each scenario reloads its surface, retaining only the test account's fixture session.
+describe('Raven keeps conversation drafts usable when dictation fails', { testIsolation: false }, () => {
   let fixture
   let csrf
-  let task
+  const testUser = Cypress.env('dictationUser')
 
   function call(method, args) {
     return cy.request({
@@ -70,24 +80,21 @@ describe('Raven keeps conversation drafts usable when dictation fails', () => {
   }
 
   before(() => {
-    const password = Cypress.env('adminPassword')
-    expect(password, 'local site admin password').to.be.a('string').and.not.be.empty
-    cy.loginUpgrade('Administrator', password)
+    const password = Cypress.env('dictationPassword')
+    const subject = Cypress.env('dictationSubject')
+    expect(Boolean(testUser && password && subject), 'fixture from cypress/run-dictation-failures.sh').to.eq(true)
+    cy.loginUpgrade(testUser, password)
     cy.visit('/raven')
     cy.window().its('csrf_token').then((token) => { csrf = token })
-    const subject = 'Raven dictation failure test ' + Date.now()
-    cy.then(() => call('frappe.client.insert', { doc: { doctype: 'Task', subject } })).then((created) => {
-      task = created.name
-      return call('dinext_raven.document_channels.api.create_document_channel', {
-        doctype: 'Task', name: task, channel_name: subject, channel_type: 'Private',
-      })
-    }).then((channel) => { fixture = channel })
+    cy.then(() => call('frappe.client.insert', { doc: { doctype: 'Task', subject } })).then(({ name }) =>
+      call('dinext_raven.document_channels.api.create_document_channel', {
+        doctype: 'Task', name, channel_name: subject, channel_type: 'Private',
+      }),
+    ).then((channel) => { fixture = channel })
   })
 
   after(() => {
     cy.leaveUpgradeApp()
-    if (fixture) call('frappe.client.delete', { doctype: 'Raven Channel', name: fixture.name })
-    if (task) call('frappe.client.delete', { doctype: 'Task', name: task })
   })
 
   const scenarios = [
@@ -107,7 +114,8 @@ describe('Raven keeps conversation drafts usable when dictation fails', () => {
       const callsProvider = ['timeout', 'provider'].includes(failure)
       const recording = {}
       const text = `Dictation regression ${surface} ${failure}`
-      const enter = isDesk ? '.raven-chat-input textarea' : editor
+      const scope = isDesk ? '.raven-chat ' : ''
+      const enter = isDesk ? scope + '.raven-chat-input textarea' : editor
       const send = api + 'raven.api.raven_message.' + (isDesk ? 'send_message' : 'send_message_with_attachments')
       if (surface === 'mobile web') cy.viewport(390, 844)
 
@@ -118,37 +126,29 @@ describe('Raven keeps conversation drafts usable when dictation fails', () => {
         statusCode, body: { message: 'Speech recognition unavailable' },
       }).as('transcribe')
       cy.intercept('POST', send).as('send')
-      cy.visit(isDesk ? '/app/task/' + encodeURIComponent(task) : fixture.route, {
+      cy.visit(isDesk ? '/app' : fixture.route, {
         onBeforeLoad: (win) => stubMicrophone(win, failure, recording),
       })
 
       if (isDesk) {
-        cy.get('.dinext-raven-open-channel').should('be.visible').then(($open) => {
-          cy.window().then((win) => {
-            cy.stub(win.frappe.realtime, 'doc_subscribe').callsFake((doctype, name) => {
-              if (doctype !== 'Raven Channel') win.frappe.realtime.emit('doc_subscribe', doctype, name)
-            })
-          })
-          cy.wrap($open).click()
-        })
-        cy.get('.raven-channel-header-name').should('contain', fixture.channel_name)
-        cy.get(enter).type('@Administrator ' + text)
+        openDeskWidget(fixture)
+        cy.get(enter).type('@' + testUser + ' ' + text)
       } else {
         cy.get(enter).click()
-        pasteMention()
-        cy.get(enter).find('[data-type="userMention"]').should('have.attr', 'data-id', 'Administrator')
+        pasteMention(testUser)
+        cy.get(enter).find('[data-type="userMention"]').should('have.attr', 'data-id', testUser)
         cy.get(enter).type('{end}' + text)
       }
 
-      cy.get(start).should('be.visible').click()
+      cy.get(scope + start).should('be.visible').click()
       if (capturesAudio) {
-        cy.get(stop).should('be.visible').then(() => {
+        cy.get(scope + stop).should('be.visible').then(() => {
           recording.processor.onaudioprocess({
             inputBuffer: { getChannelData: () => new Float32Array(2048).fill(failure === 'silence' ? 0 : 0.2) },
           })
         }).click()
       }
-      cy.contains('[role="status"]', failures[failure]).should('be.visible')
+      cy.contains(scope + '[role="status"]', failures[failure]).should('be.visible')
 
       if (callsProvider) {
         cy.wait('@transcribe').its('response.statusCode').should('eq', statusCode)
@@ -156,15 +156,15 @@ describe('Raven keeps conversation drafts usable when dictation fails', () => {
         cy.get('@transcribe.all').should('have.length', 0)
       }
       if (capturesAudio) {
-        cy.wrap(recording.track.stop).should('have.been.calledOnce')
+        cy.then(() => expect(recording.track.stop).to.have.been.calledOnce)
       }
 
       cy.get('@send.all').should('have.length', 0)
       if (isDesk) {
-        cy.get(enter).should('have.value', '@Administrator ' + text).type('{enter}')
+        cy.get(enter).should('have.value', '@' + testUser + ' ' + text).type('{enter}')
       } else {
         cy.get(enter).should('contain.text', text)
-        cy.get(enter).find('[data-type="userMention"]').should('have.attr', 'data-id', 'Administrator')
+        cy.get(enter).find('[data-type="userMention"]').should('have.attr', 'data-id', testUser)
         cy.get('[data-raven-editor] button').filter(
           '[aria-label="Send message"], [aria-label="Send message silently"], ' +
           '[aria-label="Отправить сообщение"], [aria-label="Отправить без уведомления"]'
@@ -175,7 +175,7 @@ describe('Raven keeps conversation drafts usable when dictation fails', () => {
         const payload = requestBody(interception)
         const content = isDesk ? payload.text : payload.content
         expect(content).to.include(text)
-        expect(content).to.include(isDesk ? '@Administrator' : 'data-type="userMention"')
+        expect(content).to.include(isDesk ? '@' + testUser : 'data-type="userMention"')
       })
     })
   }
