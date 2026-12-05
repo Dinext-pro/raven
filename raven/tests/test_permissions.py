@@ -5,6 +5,7 @@ from raven.api.raven_channel import create_channel, create_direct_message_channe
 from raven.api.raven_message import get_messages_with_dates, send_message_with_attachments
 from raven.api.threads import create_thread
 from raven.api.workspaces import join_workspace
+from raven.raven.doctype.raven_user.raven_user import add_user_to_raven
 from raven.utils import get_channel_member, get_workspace_member
 
 EXTRA_TEST_RECORD_DEPENDENCIES = ["User", "Raven User"]
@@ -16,28 +17,35 @@ class TestPermissions(IntegrationTestCase):
 		super().setUpClass()
 
 	def setUp(self):
+		self.addCleanup(self._rollback_permissions_fixture)
+		for name, roles in (
+			("test@example.com", ("Raven Admin", "Raven User")),
+			("test1@example.com", ("Raven User",)),
+			("test2@example.com", ()),
+			("test3@example.com", ("Raven User",)),
+		):
+			self._prepare_fixture_user(name, roles)
 
-		# Frappe fixtures may be disabled. Saving each User updates the linked
-		# Raven profile before the role and membership checks in this transaction.
-		user = frappe.get_doc("User", "test@example.com")
+	def _prepare_fixture_user(self, name, roles):
+		# Seed role rows directly. User.save runs password validation and
+		# writes shared defaults even though the fixtures only need Raven roles.
+		user = frappe.get_doc("User", name)
+		existing = {row.role for row in user.roles}
+		for row in list(user.roles):
+			if row.role in {"Raven Admin", "Raven User"} and row.role not in roles:
+				frappe.db.delete("Has Role", {"name": row.name})
+				user.remove(row)
+		for role in roles:
+			if role not in existing:
+				user.append("roles", {"role": role}).db_insert()
+
 		user.enabled = 1
-		user.add_roles("Raven Admin", "Raven User")
+		frappe.db.set_value("User", name, "enabled", 1, update_modified=False)
+		if "Raven User" in roles or frappe.db.exists("Raven User", name):
+			add_user_to_raven(user, "on_update")
+		frappe.clear_cache(user=name)
 
-		user1 = frappe.get_doc("User", "test1@example.com")
-		user1.enabled = 1
-		user1.add_roles("Raven User")
-		user1.remove_roles("Raven Admin")
-
-		user2 = frappe.get_doc("User", "test2@example.com")
-		user2.enabled = 1
-		user2.remove_roles("Raven Admin", "Raven User")
-
-		user3 = frappe.get_doc("User", "test3@example.com")
-		user3.enabled = 1
-		user3.add_roles("Raven User")
-
-	def tearDown(self):
-		# Reset the user
+	def _rollback_permissions_fixture(self):
 		frappe.db.rollback()
 		frappe.set_user("Administrator")
 		frappe.clear_cache()
