@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react"
 import { extensionMethods, type ExtensionRequest, type Translate } from "./api"
-import { isDecisionPending } from "./cardActions"
+import { decisionStatusTranslationKey, isDecisionPending } from "./cardActions"
 
 type Value = string | number | boolean | null | Value[] | { [key: string]: Value }
 
@@ -135,7 +135,7 @@ export function MessageCard({ messageID, request, translate, buttonClassName }: 
         {card?.actions?.map((action) => <div key={action.id} style={layout}>
             <strong>{action.label}</strong>
             {action.details != null && <ValueBlock value={action.details} />}
-            {action.status && <span role="status">{translate(action.status)}</span>}
+            {action.status && <span role="status">{translate(decisionStatusTranslationKey(action.status))}</span>}
             {(action.can_decide || (submittedAction === action.id && isDecisionPending(action.status))) && <div style={group}>
                 <button type="button" className={buttonClassName} data-testid="raven-action-confirm"
                     disabled={pending || isDecisionPending(action.status)} onClick={() => void decide(action.id, "confirm")}>{translate("Confirm")}</button>
