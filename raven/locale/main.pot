@@ -1584,6 +1584,10 @@ msgstr ""
 msgid "Could not snooze the reminder"
 msgstr ""
 
+#: apps/web/src/components/features/ChatInput/VoiceComposer.tsx:92
+msgid "Could not start recording"
+msgstr ""
+
 #: apps/web/src/components/features/channel/ChannelSettingsDrawer/ChannelPins.tsx:76
 #: apps/web/src/components/features/message/actions/useMessageActions.tsx:354
 msgid "Could not unpin message"
@@ -1650,6 +1654,10 @@ msgstr ""
 msgid "Could not update time format"
 msgstr ""
 
+#: apps/web/src/components/features/ChatInput/useVoiceDraft.ts:109
+msgid "Could not upload the voice note"
+msgstr ""
+
 #: apps/web/src/components/layout/AppShell.tsx:137
 msgid "Couldn't load Raven"
 msgstr ""
@@ -1660,6 +1668,11 @@ msgstr ""
 
 #: apps/web/src/components/features/threads/ThreadsList.tsx:228
 msgid "Couldn't load threads"
+msgstr ""
+
+#: apps/web/src/components/features/message/renderers/MessageVoiceNote.tsx:36
+#: apps/web/src/components/features/message/renderers/MessageVoiceNote.tsx:37
+msgid "Couldn't play. Tap to retry"
 msgstr ""
 
 #: apps/web/src/components/features/channel/CreateChannel/CreateChannelButton.tsx:60
@@ -2148,8 +2161,18 @@ msgstr ""
 msgid "Disable Notifications"
 msgstr ""
 
+#: apps/web/src/components/features/ChatInput/VoiceComposer.tsx:184
+#: apps/web/src/components/features/message/renderers/OptimisticStatus.tsx:71
+#: raven/public/js/timeline_button.js:89
+msgid "Discard"
+msgstr ""
+
 #: apps/web/src/components/features/channel/CustomizeSidebar/CustomizeSidebarDialog.tsx:105
 msgid "Discard changes"
+msgstr ""
+
+#: apps/web/src/components/features/ChatInput/VoiceComposer.tsx:185
+msgid "Discard voice note"
 msgstr ""
 
 #: apps/web/src/components/features/settings/panels/FrappeHR.tsx:48
@@ -4033,6 +4056,14 @@ msgstr ""
 msgid "Messaging after hours"
 msgstr ""
 
+#: apps/web/src/components/features/ChatInput/VoiceComposer.tsx:89
+msgid "Microphone access is blocked. Allow it in your browser or device settings."
+msgstr ""
+
+#: apps/web/src/components/features/ChatInput/VoiceComposer.tsx:91
+msgid "Microphone is in use by another app"
+msgstr ""
+
 #: apps/web/src/components/features/settings/panels/ScheduledMessages/ScheduledMessageForm.tsx:126
 msgid "Minute, hour, day of month, month, day of week. Use * for any, lists like 1,3,5 and ranges like 1-5."
 msgstr ""
@@ -4302,6 +4333,10 @@ msgstr ""
 
 #: apps/web/src/components/features/message/ChatStream.tsx:373
 msgid "No messages yet"
+msgstr ""
+
+#: apps/web/src/components/features/ChatInput/VoiceComposer.tsx:90
+msgid "No microphone found"
 msgstr ""
 
 #: apps/web/src/components/features/settings/panels/Agents/AgentModelFields.tsx:116
@@ -4740,8 +4775,11 @@ msgstr ""
 msgid "Path is required"
 msgstr ""
 
+#: apps/web/src/components/features/ChatInput/VoiceReviewRow.tsx:25
+#: apps/web/src/components/features/ChatInput/VoiceReviewRow.tsx:33
 #: apps/web/src/components/features/message/renderers/AudioPlayer.tsx:67
 #: apps/web/src/components/features/message/renderers/MessageAudio.tsx:40
+#: apps/web/src/components/features/message/renderers/MessageVoiceNote.tsx:36
 msgid "Pause"
 msgstr ""
 
@@ -4844,13 +4882,20 @@ msgstr ""
 msgid "Pins"
 msgstr ""
 
+#: apps/web/src/components/features/ChatInput/VoiceReviewRow.tsx:25
+#: apps/web/src/components/features/ChatInput/VoiceReviewRow.tsx:33
 #: apps/web/src/components/features/message/renderers/AudioPlayer.tsx:67
 #: apps/web/src/components/features/message/renderers/MessageAudio.tsx:40
+#: apps/web/src/components/features/message/renderers/MessageVoiceNote.tsx:36
 msgid "Play"
 msgstr ""
 
 #: apps/web/src/components/features/message/renderers/LinkPreview.tsx:218
 msgid "Play video"
+msgstr ""
+
+#: apps/web/src/components/features/message/renderers/MessageVoiceNote.tsx:59
+msgid "Playback speed"
 msgstr ""
 
 #: apps/web/src/components/features/channel/ChannelSettingsDrawer/EditChannelDescriptionButton.tsx:155
@@ -5575,6 +5620,11 @@ msgstr ""
 msgid "Recommended"
 msgstr ""
 
+#: apps/web/src/components/features/ChatInput/VoiceNoteButton.tsx:21
+#: apps/web/src/components/features/ChatInput/VoiceNoteButton.tsx:29
+msgid "Record voice note"
+msgstr ""
+
 #. Option for the 'Provider' (Select) field in DocType 'Raven Link Preview'
 #. Option for the 'Provider' (Select) field in DocType 'Raven Message Links'
 #: raven/raven_messaging/doctype/raven_link_preview/raven_link_preview.json
@@ -5772,6 +5822,10 @@ msgstr ""
 
 #: apps/web/src/components/features/message/actions/useMessageActions.tsx:478
 msgid "Retract vote"
+msgstr ""
+
+#: apps/web/src/components/features/ChatInput/VoiceComposer.tsx:162
+msgid "Retry upload"
 msgstr ""
 
 #. Title of an Onboarding Step
@@ -5997,8 +6051,10 @@ msgstr ""
 msgid "Search users"
 msgstr ""
 
+#: apps/web/src/components/features/ChatInput/VoiceReviewRow.tsx:44
 #: apps/web/src/components/features/message/renderers/AudioPlayer.tsx:77
 #: apps/web/src/components/features/message/renderers/MessageAudio.tsx:76
+#: apps/web/src/components/features/message/renderers/MessageVoiceNote.tsx:45
 msgid "Seek"
 msgstr ""
 
@@ -6241,6 +6297,10 @@ msgstr ""
 #. Label of the send_to (Select) field in DocType 'Raven Scheduler Event'
 #: raven/raven_integrations/doctype/raven_scheduler_event/raven_scheduler_event.json
 msgid "Send to"
+msgstr ""
+
+#: apps/web/src/components/features/ChatInput/VoiceComposer.tsx:162
+msgid "Send voice note"
 msgstr ""
 
 #: apps/web/src/components/features/ChatInput/SendButton.tsx:74
@@ -6606,6 +6666,11 @@ msgstr ""
 
 #: apps/web/src/components/features/ChatInput/CreatePollForm.tsx:338
 msgid "Stop accepting votes at a chosen date and time"
+msgstr ""
+
+#: apps/web/src/components/features/ChatInput/VoiceComposer.tsx:138
+#: apps/web/src/components/features/ChatInput/VoiceComposer.tsx:146
+msgid "Stop recording"
 msgstr ""
 
 #. Description of the 'Last Message ID' (Data) field in DocType 'Raven Channel'
@@ -7615,6 +7680,29 @@ msgstr ""
 msgid "Vimeo video player"
 msgstr ""
 
+#. Option for the 'Message Type' (Select) field in DocType 'Raven Message'
+#: raven/raven_messaging/doctype/raven_message/raven_message.json:74
+msgid "Voice"
+msgstr ""
+
+#: apps/web/src/components/common/MessageResultBlock/searchResultToMessage.ts:52
+#: apps/web/src/components/features/ChatInput/MobileComposerActions.tsx:128
+#: apps/web/src/components/features/message/renderers/voiceNoteLabel.ts:8
+#: apps/web/src/components/features/reminders/RemindersList.tsx:108
+#: apps/web/src/components/features/reminders/RemindersList.tsx:120
+#: apps/web/src/utils/messageUtils.ts:117
+msgid "Voice note"
+msgstr ""
+
+#: apps/web/src/components/features/message/renderers/voiceNoteLabel.ts:8
+#, python-brace-format
+msgid "Voice note · {0}"
+msgstr ""
+
+#: apps/web/src/components/features/ChatInput/VoiceComposer.tsx:74
+msgid "Voice notes can be up to 10 minutes long"
+msgstr ""
+
 #. Label of the vote_selection (Table) field in DocType 'Raven Poll Vote'
 #: raven/raven_messaging/doctype/raven_poll_vote/raven_poll_vote.json
 msgid "Vote Selection"
@@ -8225,6 +8313,10 @@ msgstr ""
 
 #: apps/web/src/components/features/settings/panels/KeyboardShortcuts.tsx:173
 msgid "Your browser provides these. Raven keeps every channel and page in the history, so they work as you would expect."
+msgstr ""
+
+#: apps/web/src/components/features/ChatInput/useVoiceDraft.ts:103
+msgid "Your voice note couldn't be sent"
 msgstr ""
 
 #: apps/web/src/components/features/message/renderers/LinkPreview.tsx:701
