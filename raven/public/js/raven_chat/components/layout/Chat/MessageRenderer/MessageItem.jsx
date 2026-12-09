@@ -68,6 +68,8 @@ const MessageContent = ({ message, user }) => {
         }} />}
         {message.message_type === 'Image' && <ImageMessageBlock message={message} user={user} />}
         {message.message_type === 'File' && <FileMessageBlock message={message} user={user} />}
+        {message.message_type === 'Voice' && message.file &&
+            <audio aria-label={__('Voice note')} controls preload='none' src={message.file} />}
     </div>
 }
 

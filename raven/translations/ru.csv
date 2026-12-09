@@ -46,3 +46,24 @@ You're not a member of this channel.,Вы не участник этого ка�
 {0} created this thread.,{0} создал обсуждение.
 {0} joined.,{0} присоединился к каналу.
 {0} left.,{0} покинул канал.
+Could not start recording,Не удалось начать запись
+Could not upload the voice note,Не удалось загрузить голосовое сообщение
+Couldn't play. Tap to retry,"Не удалось воспроизвести. Нажмите, чтобы повторить."
+Discard,Отменить
+Discard voice note,Удалить запись
+Microphone access is blocked. Allow it in your browser or device settings.,Доступ к микрофону заблокирован. Разрешите доступ в настройках браузера или устройства.
+Microphone is in use by another app,Микрофон используется другим приложением
+No microphone found,Микрофон не найден
+Pause,Пауза
+Play,Воспроизвести
+Playback speed,Скорость воспроизведения
+Record voice note,Записать голосовое сообщение
+Retry upload,Повторить загрузку
+Seek,Позиция воспроизведения
+Send voice note,Отправить голосовое сообщение
+Stop recording,Остановить запись
+Voice,Голосовое сообщение
+Voice note,Голосовое сообщение
+Voice note · {0},Голосовое сообщение · {0}
+Voice notes can be up to 10 minutes long,Голосовое сообщение может длиться до 10 минут
+Your voice note couldn't be sent,Не удалось отправить голосовое сообщение
