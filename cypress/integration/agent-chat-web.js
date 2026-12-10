@@ -49,6 +49,9 @@ describe('Raven agent chat controls', { testIsolation: false }, () => {
       if (args.operation === 'start_voice') result = { engine: 'litellm_realtime', session_id: 'voice-session', sidecar_ws_path: '/ignored' }
       if (args.operation === 'end_voice') expect(payload.session_id).to.eq('voice-session')
       if (args.operation === 'artifact') result = { ...artifact, content: 'Authorized artifact text' }
+      if (args.operation === 'export') {
+        result = { file_name: 'report.pdf', mime_type: 'application/pdf', content_base64: 'cmVwb3J0', size: 6, sha256: 'fixture', format: 'pdf' }
+      }
       if (args.operation === 'approve_tool') response.confirmations = []
       request.reply({ body: { message: result } })
     }).as('action')
@@ -103,6 +106,10 @@ describe('Raven agent chat controls', { testIsolation: false }, () => {
     cy.get('[role="dialog"]').contains('button', /^(Preview|Предпросмотр|Просмотр|Предварительный просмотр)$/).click()
     cy.wait('@action').then((interception) => expect(requestBody(interception).operation).to.eq('artifact'))
     cy.get('[role="dialog"]').contains('Authorized artifact text').should('be.visible')
+    cy.window().then((win) => cy.stub(win.HTMLAnchorElement.prototype, 'click').as('downloadClick'))
+    cy.get('[role="dialog"]').contains('button', /^(Download PDF|Скачать PDF)$/).click()
+    cy.wait('@action').then((interception) => expect(requestBody(interception).operation).to.eq('export'))
+    cy.get('@downloadClick').should('have.been.calledOnce')
     cy.get('[role="dialog"]').contains('Exact confirmation context').should('be.visible')
     cy.get('[role="dialog"]').contains('button', /^(Approve|Одобрить|Подтвердить)$/).click()
     cy.wait('@action').then((interception) => expect(requestBody(interception).operation).to.eq('approve_tool'))

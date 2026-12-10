@@ -64,14 +64,23 @@ export function agentPromptContent(prompt: string, mention?: { id: string; label
     })
 }
 
-/** The export endpoint returns a private File in the same site. */
-export function authorizedExportPath(value: string | undefined, site: string): string | null {
-    if (!value) return null
+export type AgentArtifactExport = {
+    file_name: string
+    mime_type: string
+    content_base64: string
+    size: number
+    sha256: string
+    format: string
+}
+
+/** Download the authorized response without persisting a file URL. */
+export function agentArtifactBlob(result: AgentArtifactExport): Blob | null {
+    if (typeof result.content_base64 !== "string" || typeof result.mime_type !== "string") return null
     try {
-        const url = new URL(value, site)
-        if (url.origin === site && url.pathname.startsWith("/private/files/")) return url.pathname + url.search
+        const bytes = Uint8Array.from(atob(result.content_base64), (character) => character.charCodeAt(0))
+        if (bytes.length !== result.size) return null
+        return new Blob([bytes], { type: result.mime_type })
     } catch {
         return null
     }
-    return null
 }

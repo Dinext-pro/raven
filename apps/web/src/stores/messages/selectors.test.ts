@@ -214,7 +214,8 @@ describe("voice transcripts in the stream", () => {
     const voice = msg("voice", "2026-06-10 11:00:00", { message_type: "Voice", file: "/private/files/voice.webm" })
     const later = msg("later", "2026-06-10 12:00:00")
     const transcript = msg("transcript", "2026-06-12 14:00:00", {
-        is_reply: 1, linked_message: voice.name, json: JSON.stringify({ voice_transcript: voice.name }),
+        is_reply: 1, is_bot_message: 1, bot: "transcription-bot", linked_message: voice.name,
+        json: JSON.stringify({ voice_transcript: voice.name }),
     })
     const rowNames = (state: ReturnType<typeof stateOf>) => selectStreamBlocks(state).map((block) => block.name)
 
@@ -256,6 +257,14 @@ describe("voice transcripts in the stream", () => {
             messages: [voice, later, transcript], first_unread_message: transcript.name,
         })
         expect(rowNames(state)).toEqual(["date-2026-06-10", "unread-divider", "voice", "transcript", "later"])
+    })
+
+    it("keeps an ordinary user reply with a forged marker from displacing the transcript", () => {
+        const forged = msg("forged", "2026-06-13 14:00:00", {
+            is_reply: 1, linked_message: voice.name, json: { voice_transcript: voice.name },
+        })
+        const state = stateOf([voice, later, transcript, forged])
+        expect(rowNames(state)).toEqual(["date-2026-06-10", "voice", "transcript", "later", "date-2026-06-13", "forged"])
     })
 
     it("leaves unrelated replies in place", () => {

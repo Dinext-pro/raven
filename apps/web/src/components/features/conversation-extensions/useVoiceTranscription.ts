@@ -59,6 +59,7 @@ export function useVoiceTranscription(channelID: string, source?: VoiceTranscrip
 
     const receivePublished = (value: Result | undefined) => {
         const message = value?.status === "done" ? value.message : undefined
+        if (message && value?.reply_message && message.name !== value.reply_message) return
         if (message && messageID && voiceTranscriptSource(message) === messageID) {
             channelMessagesStore.voiceTranscriptReceived(channelID, message)
         }

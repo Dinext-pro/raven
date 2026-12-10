@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { agentChatPollInterval, agentPromptContent, authorizedExportPath } from "./agentChat"
+import { agentArtifactBlob, agentChatPollInterval, agentPromptContent } from "./agentChat"
 
 describe("agent chat controls", () => {
     it("addresses the selected bot in a shared room while treating prompt markup as text", () => {
@@ -21,12 +21,15 @@ describe("agent chat controls", () => {
         expect(agentChatPollInterval(true, [{ status: "Failed" }], 0, 100)).toBe(0)
     })
 
-    it("allows private artifact export links for the current site", () => {
-        const site = "http://localhost:8000"
-        expect(authorizedExportPath("/private/files/report.pdf", site)).toBe("/private/files/report.pdf")
-        expect(authorizedExportPath(site + "/private/files/report.pdf", site)).toBe("/private/files/report.pdf")
-        expect(authorizedExportPath("/files/report.pdf", site)).toBeNull()
-        expect(authorizedExportPath("//other.example/private/files/report.pdf", site)).toBeNull()
-        expect(authorizedExportPath("javascript:alert()", site)).toBeNull()
+    it("constructs a download from the authorized artifact bytes and rejects malformed data", async () => {
+        const response = {
+            file_name: "report.pdf", mime_type: "application/pdf", content_base64: "cmVwb3J0",
+            size: 6, sha256: "sample-hash", format: "pdf",
+        }
+        const file = agentArtifactBlob(response)
+        expect(file?.type).toBe("application/pdf")
+        await expect(file?.text()).resolves.toBe("report")
+        expect(agentArtifactBlob({ ...response, size: 5 })).toBeNull()
+        expect(agentArtifactBlob({ ...response, content_base64: "!" })).toBeNull()
     })
 })

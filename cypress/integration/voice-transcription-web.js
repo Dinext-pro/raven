@@ -141,11 +141,13 @@ describe('Raven native voice transcription on web', { testIsolation: false }, ()
     const transcript = {
       ...common, name: 'test-voice-reply', message_type: 'Text', creation: '2026-06-08 10:00:00',
       text: '<p>Transcript sent as a normal reply</p>', is_reply: 1, linked_message: voice.name,
+      is_bot_message: 1, bot: 'transcription-bot',
       json: JSON.stringify({ voice_transcript: voice.name }),
     }
     let started = false
     let reload = false
 
+    cy.intercept('POST', extensions + 'get_message_card', { body: { message: null } })
     cy.intercept('GET', extensions + 'get_dictation_settings', { body: { message: { enabled: true } } })
     cy.intercept({ method: 'GET', pathname: '/api/method/raven.api.chat_stream.get_messages' }, (request) => {
       request.reply({

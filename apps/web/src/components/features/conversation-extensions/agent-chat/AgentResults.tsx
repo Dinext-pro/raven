@@ -5,15 +5,17 @@ import { Button } from "@components/ui/button"
 import _ from "@lib/translate"
 import { AgentQuestionCard } from "./AgentQuestionCard"
 import { splitAgentQuestions } from "./agentQuestions"
-import { authorizedExportPath, type AgentAction, type AgentArtifact, type AgentConfirmation, type AgentHistoryMessage } from "./agentChat"
+import { agentArtifactBlob, type AgentAction, type AgentArtifact, type AgentArtifactExport, type AgentConfirmation, type AgentHistoryMessage } from "./agentChat"
 
 const exports = ["pdf", "docx", "html"] as const
 
-function download(path: string, name = "") {
+function download(file: Blob, name: string) {
+    const url = URL.createObjectURL(file)
     const link = document.createElement("a")
-    link.href = path
+    link.href = url
     link.download = name
     link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 30_000)
 }
 
 export function AgentResults({ artifacts, confirmations, perform, busy }: {
@@ -32,10 +34,10 @@ export function AgentResults({ artifacts, confirmations, perform, busy }: {
 
     const exportArtifact = async (artifact: AgentArtifact, format: typeof exports[number]) => {
         setDownloadUnavailable(false)
-        const result = await perform<{ file_url?: string }>("export", { artifact: artifact.name, format })
+        const result = await perform<AgentArtifactExport>("export", { artifact: artifact.name, format })
         if (!result) return
-        const path = authorizedExportPath(result.file_url, window.location.origin)
-        if (path) download(path)
+        const file = agentArtifactBlob(result)
+        if (file) download(file, result.file_name || artifact.name + "." + format)
         else setDownloadUnavailable(true)
     }
 
@@ -78,9 +80,7 @@ export function AgentResults({ artifacts, confirmations, perform, busy }: {
                                 <pre className="whitespace-pre-wrap">{preview.content}</pre>
                             )}
                             <Button variant="ghost" size="sm" onClick={() => {
-                                const url = URL.createObjectURL(new Blob([preview.content ?? ""], { type: "text/plain" }))
-                                download(url, preview.name + ".txt")
-                                window.setTimeout(() => URL.revokeObjectURL(url), 30_000)
+                                download(new Blob([preview.content ?? ""], { type: "text/plain" }), preview.name + ".txt")
                             }}>{_("Download text")}</Button>
                         </div>
                     )}

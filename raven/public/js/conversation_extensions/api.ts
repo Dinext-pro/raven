@@ -58,10 +58,13 @@ export function getVoiceTranscription<Message = unknown>(
 export const voiceTranscriptSource = (message: {
     message_type?: string
     is_reply?: number | boolean
+    is_bot_message?: number | boolean
+    bot?: string | null
     linked_message?: string | null
     json?: unknown
 }): string | undefined => {
-    if (message.message_type !== "Text" || !message.is_reply || !message.linked_message) return
+    if (message.message_type !== "Text" || message.is_reply !== 1 || message.is_bot_message !== 1) return
+    if (!message.linked_message || typeof message.bot !== "string" || !message.bot.trim()) return
     try {
         const payload = typeof message.json === "string" ? JSON.parse(message.json) : message.json
         if (payload && typeof payload === "object" && "voice_transcript" in payload && payload.voice_transcript === message.linked_message) {
