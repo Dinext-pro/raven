@@ -2,7 +2,7 @@ import { extensions, openDeskWidget, requestBody, useConversationFixture } from 
 
 const editor = '.raven-chat textarea'
 const voiceAction = (action) => '[data-testid="raven-desk-voice-' + action + '"]'
-const messageRow = (id) => '.raven-chat [data-message-id="' + id + '"]'
+const messageRow = (id) => cy.get('.raven-chat [data-message-id="' + id + '"]')
 const sendMethod = '/api/method/raven.api.raven_message.send_message_with_attachments'
 const streamMethod = '/api/method/raven.api.raven_message.get_messages_with_dates'
 
@@ -40,7 +40,7 @@ const stubSettings = () => cy.intercept('GET', '**' + extensions + 'get_dictatio
 })
 
 describe('Raven voice transcription on Desk', { testIsolation: false }, () => {
-  const fixture = useConversationFixture('desk-native-voice', '/app/dinext')
+  const fixture = useConversationFixture('desk-native-voice')
 
   it('inserts a private transcript without sending and sends a native Voice only on request', () => {
     const channel = fixture.channel
@@ -68,7 +68,7 @@ describe('Raven voice transcription on Desk', { testIsolation: false }, () => {
     cy.tick(1250)
     cy.get(voiceAction('stop')).click()
     cy.get(voiceAction('review')).find('audio').should('have.attr', 'src').and('match', /^blob:/)
-    cy.wrap(take.stopTrack).should('have.been.called')
+    cy.wrap(take).should(({ stopTrack }) => expect(stopTrack).to.have.been.called)
     cy.get(voiceAction('transcribe')).click()
     cy.wait('@upload')
     cy.wrap(take).its('upload').should('deep.equal', { fields: ['file', 'is_private'], private: '1' })
@@ -109,7 +109,8 @@ describe('Raven voice transcription on Desk', { testIsolation: false }, () => {
     }
     const reply = {
       ...baseline, name: 'desk-voice-reply', message_type: 'Text', creation: '2026-06-08 10:00:00',
-      linked_message: note.name, is_reply: 1, json: JSON.stringify({ voice_transcript: note.name }),
+      linked_message: note.name, is_reply: 1, is_bot_message: 1, bot: 'test-transcription-bot',
+      json: JSON.stringify({ voice_transcript: note.name }),
       text: '<p>Ordinary published Desk transcript</p>',
     }
     let started = false
@@ -117,6 +118,7 @@ describe('Raven voice transcription on Desk', { testIsolation: false }, () => {
     const block = (data) => ({ block_type: 'message', data })
 
     stubSettings()
+    cy.intercept('GET', '**' + extensions + 'get_message_card*', { body: { message: null } })
     cy.intercept({ method: 'POST', pathname: streamMethod }, (request) => {
       const message = [{ block_type: 'date', data: '2026-06-07' }, block(note), block(next)]
       if (published) message.push({ block_type: 'date', data: '2026-06-08' }, block(reply))
