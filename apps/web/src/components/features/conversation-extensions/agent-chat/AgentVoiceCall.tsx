@@ -2,23 +2,35 @@ import { useEffect, useRef, useState } from "react"
 import { Button } from "@components/ui/button"
 import _ from "@lib/translate"
 import { voicePlaybackStore } from "@stores/voicePlayback/store"
-import { createAgentVoiceSession, initialAgentVoiceState, type AgentVoiceModule } from "./agentVoice"
+import type { AgentChatRequest } from "./agentChat"
+import { createAgentVoiceSession, createRavenVoiceActions, initialAgentVoiceState, type AgentVoiceModule } from "./agentVoice"
 
 const moduleURL = "/assets/huf/embed/huf-realtime-voice.js"
-const loadVoiceModule = () => import(/* @vite-ignore */ moduleURL) as Promise<AgentVoiceModule>
+const loadVoiceModule = async () => {
+    const module = await import(/* @vite-ignore */ moduleURL) as AgentVoiceModule & { supportsSessionActions?: boolean }
+    if (module.supportsSessionActions !== true) throw new Error("Voice transport cannot use Raven session actions")
+    return module
+}
 
-export function AgentVoiceCall({ agentName, conversationId }: { agentName: string; conversationId?: string }) {
+export function AgentVoiceCall({ agentName, conversationId, requestAction }: {
+    agentName: string
+    conversationId?: string
+    requestAction: AgentChatRequest
+}) {
     const [voice, setVoice] = useState(initialAgentVoiceState)
     const session = useRef<ReturnType<typeof createAgentVoiceSession> | null>(null)
 
     useEffect(() => {
-        const next = createAgentVoiceSession(loadVoiceModule, { agentName, conversationId, onChange: setVoice })
+        const next = createAgentVoiceSession(loadVoiceModule, {
+            agentName, conversationId, onChange: setVoice,
+            ...createRavenVoiceActions(requestAction, conversationId),
+        })
         session.current = next
         return () => {
             session.current = null
             next.dispose()
         }
-    }, [agentName, conversationId])
+    }, [agentName, conversationId, requestAction])
 
     const active = voice.status === "connecting" || voice.status === "live"
 

@@ -5,7 +5,7 @@ import { agentRunPending, agentRunRetryable, type AgentAction, type AgentRun } f
 
 const statusLabel = (status: string) => {
     switch (status) {
-        case "Queued": return _("Queued")
+        case "Pending": return _("Pending")
         case "Running": return _("Running")
         case "Delivered": return _("Delivered")
         case "Failed": return _("Failed")
@@ -28,7 +28,7 @@ export function AgentRunList({ events, perform, busy, refresh, showRequest }: {
             {!events.length && <p className="text-sm text-ink-gray-5">{_("No agent requests in this conversation.")}</p>}
             {events.map((event) => (
                 <div key={event.name} className="flex flex-wrap items-center gap-2 rounded-md border border-outline-gray-2 px-2 py-1">
-                    <span className="flex-1 whitespace-nowrap text-sm" role="status">{statusLabel(event.status)}</span>
+                    <span className="flex-1 whitespace-nowrap text-sm" role="status" data-status={event.status}>{statusLabel(event.status)}</span>
                     {event.source_message && (
                         <Button variant="ghost" size="sm" onClick={() => showRequest(event.source_message!)}>{_("View request")}</Button>
                     )}

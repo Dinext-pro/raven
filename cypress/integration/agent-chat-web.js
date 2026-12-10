@@ -14,7 +14,8 @@ describe('Raven agent chat controls', { testIsolation: false }, () => {
     const conversation = { name: 'conversation-one', title: 'First conversation', pinned: 1 }
     const artifact = { name: 'private-artifact', title: 'Report', artifact_type: 'markdown', language: 'markdown' }
     const confirmation = { id: 'confirmation-one', tool: 'review_record', summary: { action: 'Review linked record', sample: 'Exact confirmation context' } }
-    const run = { name: 'run-one', status: 'Running', preview: 'Partial private answer' }
+    const run = { name: 'run-one', status: 'Pending' }
+    const running = { name: 'run-two', status: 'Running', preview: 'Partial private answer' }
     const response = {
       enabled: true,
       private_chat: false,
@@ -26,7 +27,7 @@ describe('Raven agent chat controls', { testIsolation: false }, () => {
       history: [history],
       artifacts: [artifact],
       confirmations: [confirmation],
-      events: [run],
+      events: [run, running],
     }
 
     cy.intercept({ method: 'GET', pathname: extensions + 'get_agent_chat', query: { channel_id: channel.name } }, (request) => {
@@ -41,7 +42,12 @@ describe('Raven agent chat controls', { testIsolation: false }, () => {
       let result = { conversation: conversation.name }
       if (args.operation === 'rename') conversation.title = payload.title
       if (args.operation === 'move') conversation.project = payload.project
-      if (args.operation === 'stop') run.status = 'Denied'
+      if (args.operation === 'stop') {
+        expect(payload.event).to.eq(run.name)
+        run.status = 'Denied'
+      }
+      if (args.operation === 'start_voice') result = { engine: 'litellm_realtime', session_id: 'voice-session', sidecar_ws_path: '/ignored' }
+      if (args.operation === 'end_voice') expect(payload.session_id).to.eq('voice-session')
       if (args.operation === 'artifact') result = { ...artifact, content: 'Authorized artifact text' }
       if (args.operation === 'approve_tool') response.confirmations = []
       request.reply({ body: { message: result } })
@@ -51,14 +57,20 @@ describe('Raven agent chat controls', { testIsolation: false }, () => {
     cy.intercept('GET', '/assets/huf/embed/huf-realtime-voice.js', {
       headers: { 'content-type': 'text/javascript' },
       body: `
-        export function createHufVoiceCall({ agentName, conversationId, onChange }) {
+        export const supportsSessionActions = true
+        export function createHufVoiceCall({ agentName, conversationId, onChange, startSession, endSession }) {
           if (agentName !== 'agent' || conversationId !== 'conversation-one') throw new Error('Unexpected scope')
           const muted = (isMuted) => onChange({
             status: 'live', error: null, isMuted,
             transcript: [{ id: 'caption-1', role: 'agent', text: 'Authenticated call caption', final: true }],
           })
           return {
-            async start() { muted(false) }, async stop() {},
+            async start() {
+              const session = await startSession(agentName, conversationId)
+              if (session.session_id !== 'voice-session') throw new Error('Unexpected session')
+              muted(false)
+            },
+            async stop() { await endSession(agentName, 'voice-session') },
             mute() { muted(true) }, unmute() { muted(false) },
             dispose() { window.ravenTestVoiceDisposed = true },
           }
@@ -83,7 +95,8 @@ describe('Raven agent chat controls', { testIsolation: false }, () => {
 
     cy.get('[role="dialog"]').contains('[role="tab"]', /^(Runs|Запуски)$/).click()
     cy.get('[role="dialog"]').contains('Partial private answer').should('be.visible')
-    cy.get('[role="dialog"]').contains('button', /^(Stop|Остановить)$/).click()
+    cy.get('[role="dialog"]').find('[role="status"][data-status="Pending"]').parent()
+      .contains('button', /^(Stop|Остановить)$/).click()
     cy.wait('@action').then((interception) => expect(requestBody(interception).operation).to.eq('stop'))
 
     cy.get('[role="dialog"]').contains('[role="tab"]', /^(Results|Результаты)$/).click()
@@ -105,10 +118,12 @@ describe('Raven agent chat controls', { testIsolation: false }, () => {
     cy.get('[role="dialog"]').contains('[role="tab"]', /^(Voice call|Голосовой вызов)$/).click()
     cy.get('[role="dialog"]').contains('button', /^(Start voice call|Начать голосовой вызов)$/).click()
     cy.wait('@voiceModule')
+    cy.wait('@action').then((interception) => expect(requestBody(interception).operation).to.eq('start_voice'))
     cy.get('[role="dialog"]').contains('Authenticated call caption').should('be.visible')
     cy.get('[role="dialog"]').contains('button', /^(Mute microphone|Выключить микрофон)$/).click()
     cy.get('[role="dialog"]').contains('button', /^(Unmute microphone|Включить микрофон)$/).should('be.visible')
     cy.get('[role="dialog"]').contains('button', /^(End call|Завершить вызов)$/).click()
+    cy.wait('@action').then((interception) => expect(requestBody(interception).operation).to.eq('end_voice'))
     cy.window().its('ravenTestVoiceDisposed').should('eq', true)
   })
 })

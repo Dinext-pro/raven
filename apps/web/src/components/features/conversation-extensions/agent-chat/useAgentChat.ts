@@ -5,7 +5,7 @@ import { toast } from "sonner"
 import _ from "@lib/translate"
 import { subscribeToMessageEvents } from "@stores/messages/messageEvents"
 import { useExtensionRequest } from "../useExtensionRequest"
-import { agentChatPollInterval, type AgentAction, type AgentChatWindow, type AgentChatOperation } from "./agentChat"
+import { agentChatPollInterval, type AgentAction, type AgentChatWindow, type AgentChatOperation, type AgentChatRequest } from "./agentChat"
 
 export function useAgentChat(channelID: string, open: boolean, pollStarted: number) {
     const request = useExtensionRequest()
@@ -28,18 +28,25 @@ export function useAgentChat(channelID: string, open: boolean, pollStarted: numb
         if (event.channelID === channelID && event.kind === "created" && (open || !data?.enabled)) refresh()
     }), [channelID, data?.enabled, open, refresh])
 
+    const botUser = data?.enabled ? data.agent.bot_user : undefined
+    const requestAction: AgentChatRequest = useCallback(async <Result,>(
+        operation: AgentChatOperation, payload?: Record<string, string | null>, conversation?: string,
+    ) => {
+        if (!botUser) throw new Error("Agent chat unavailable")
+        const args: Record<string, string> = { channel_id: channelID, operation, bot_user: botUser }
+        if (conversation) args.conversation = conversation
+        if (payload) args.payload = JSON.stringify(payload)
+        return request<Result>(extensionMethods.agentChatAction, args, "POST")
+    }, [botUser, channelID, request])
+
     const perform: AgentAction = async <Result,>(
         operation: AgentChatOperation, payload?: Record<string, string | null>, conversation?: string,
     ) => {
         if (!data?.enabled || error || busyRef.current) return
         busyRef.current = true
         setBusy(operation)
-        const args: Record<string, string> = { channel_id: channelID, operation, bot_user: data.agent.bot_user }
-        const target = conversation ?? data.active
-        if (target) args.conversation = target
-        if (payload) args.payload = JSON.stringify(payload)
         try {
-            const response = await request<Result>(extensionMethods.agentChatAction, args, "POST")
+            const response = await requestAction<Result>(operation, payload, conversation ?? data.active ?? undefined)
             if (operation !== "artifact" && operation !== "export") refresh()
             return response
         } catch {
@@ -50,5 +57,5 @@ export function useAgentChat(channelID: string, open: boolean, pollStarted: numb
         }
     }
 
-    return { chat: error ? undefined : data, busy, perform, refresh }
+    return { chat: error ? undefined : data, busy, perform, refresh, requestAction }
 }

@@ -1,3 +1,27 @@
+import type { AgentChatRequest } from "./agentChat"
+
+type AgentVoiceStart = {
+    conversation_id?: string
+} & (
+    | { engine: "litellm_realtime"; session_id: string; sidecar_ws_path: string }
+    | { engine: "elevenlabs_convai"; signed_url: string; agent_id: string; dynamic_variables?: Record<string, unknown> }
+)
+
+type AgentVoiceActions = {
+    startSession: (agentName: string, conversationId?: string) => Promise<AgentVoiceStart>
+    endSession: (agentName: string, sessionId: string) => Promise<void>
+}
+
+/** The Raven channel and conversation are captured by the dialog, outside the embed. */
+export function createRavenVoiceActions(request: AgentChatRequest, conversationId?: string): AgentVoiceActions {
+    return {
+        startSession: () => request<AgentVoiceStart>("start_voice", undefined, conversationId),
+        async endSession(_agentName, sessionId) {
+            await request("end_voice", { session_id: sessionId }, conversationId)
+        },
+    }
+}
+
 export type AgentVoiceState = {
     status: "idle" | "connecting" | "live" | "error" | "ended"
     error: string | null
@@ -9,7 +33,7 @@ type VoiceOptions = {
     agentName: string
     conversationId?: string
     onChange: (state: AgentVoiceState) => void
-}
+} & Partial<AgentVoiceActions>
 
 type VoiceTransport = {
     start: () => Promise<void>

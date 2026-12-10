@@ -19,7 +19,7 @@ export function AgentChatButton({ channelID }: { channelID: string }) {
     const [open, setOpen] = useState(false)
     const [pollStarted, setPollStarted] = useState(0)
     const setMessageTarget = useSetAtom(messageTargetAtom(channelID))
-    const { chat, busy, perform, refresh } = useAgentChat(channelID, open, pollStarted)
+    const { chat, busy, perform, refresh, requestAction } = useAgentChat(channelID, open, pollStarted)
     if (!chat?.enabled) return null
 
     const refreshStatus = () => {
@@ -81,7 +81,8 @@ export function AgentChatButton({ channelID }: { channelID: string }) {
                     </TabsContent>
                     {chat.agent.voice_enabled && (
                         <TabsContent value="voice">
-                            <AgentVoiceCall key={chat.agent.name + (chat.active ?? "")} agentName={chat.agent.name} conversationId={chat.active ?? undefined} />
+                            <AgentVoiceCall key={chat.agent.name + (chat.active ?? "")} agentName={chat.agent.name}
+                                conversationId={chat.active ?? undefined} requestAction={requestAction} />
                         </TabsContent>
                     )}
                 </Tabs>

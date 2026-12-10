@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { createAgentVoiceSession, type AgentVoiceModule } from "./agentVoice"
+import { createAgentVoiceSession, createRavenVoiceActions, type AgentVoiceModule } from "./agentVoice"
 
 describe("agent voice session lifecycle", () => {
     it("does not open the microphone when the room closes during the module load", async () => {
@@ -37,6 +37,21 @@ describe("agent voice session lifecycle", () => {
         expect(transport.stop).toHaveBeenCalledOnce()
         expect(transport.dispose).toHaveBeenCalledOnce()
         expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ status: "ended" }))
+    })
+
+
+    it("starts and ends the call through the Raven scope selected by the dialog", async () => {
+        const request = vi.fn().mockResolvedValueOnce({
+            engine: "litellm_realtime", session_id: "session", sidecar_ws_path: "/sidecar",
+        }).mockResolvedValueOnce({ status: "ended" })
+        const actions = createRavenVoiceActions(request, "raven-conversation")
+
+        await expect(actions.startSession("agent", "old-conversation")).resolves.toMatchObject({ session_id: "session" })
+        await actions.endSession("agent", "session")
+        expect(request.mock.calls).toEqual([
+            ["start_voice", undefined, "raven-conversation"],
+            ["end_voice", { session_id: "session" }, "raven-conversation"],
+        ])
     })
 
     it("fails visibly when no authenticated voice module is available", async () => {

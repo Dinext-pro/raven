@@ -33,15 +33,19 @@ export type EnabledAgentChat = {
 
 export type AgentChatWindow = EnabledAgentChat | { enabled: false }
 export type AgentChatOperation = "open" | "new" | "rename" | "pin" | "unpin" | "move" | "fork" | "create_project"
-    | "stop" | "retry" | "approve_tool" | "reject_tool" | "artifact" | "export" | "feedback"
+    | "stop" | "retry" | "approve_tool" | "reject_tool" | "artifact" | "export" | "feedback" | "start_voice" | "end_voice"
 export type AgentAction = <Result = unknown>(
     operation: AgentChatOperation, payload?: Record<string, string | null>, conversation?: string,
 ) => Promise<Result | undefined>
 
+export type AgentChatRequest = <Result>(
+    operation: AgentChatOperation, payload?: Record<string, string | null>, conversation?: string,
+) => Promise<Result>
+
 const AGENT_POLL_INTERVAL_MS = 2000
 const AGENT_POLL_WINDOW_MS = 120_000
 
-export const agentRunPending = (event: Pick<AgentRun, "status">) => event.status === "Queued" || event.status === "Running"
+export const agentRunPending = (event: Pick<AgentRun, "status">) => event.status === "Pending" || event.status === "Running"
 export const agentRunRetryable = (event: AgentRun) => ["Failed", "Denied", "Uncertain", "Delivered"].includes(event.status)
 
 export const agentChatPollInterval = (

@@ -14,7 +14,7 @@ describe("agent chat controls", () => {
     })
 
     it("refreshes active runs only while the dialog is open and the polling window has time left", () => {
-        const rows = [{ status: "Queued" }, { status: "Delivered" }]
+        const rows = [{ status: "Pending" }, { status: "Delivered" }]
         expect(agentChatPollInterval(true, rows, 0, 100)).toBe(2000)
         expect(agentChatPollInterval(true, rows, 0, 120_000)).toBe(0)
         expect(agentChatPollInterval(false, rows, 0, 100)).toBe(0)
