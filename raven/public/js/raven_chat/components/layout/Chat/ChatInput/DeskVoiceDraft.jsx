@@ -6,7 +6,6 @@ async function uploadRecording(file) {
     const form = new FormData()
     form.set('file', file)
     form.set('is_private', '1')
-    form.set('doctype', 'Raven Message')
     const response = await fetch('/api/method/upload_file', {
         method: 'POST', headers: { 'X-Frappe-CSRF-Token': frappe.csrf_token }, body: form,
     })

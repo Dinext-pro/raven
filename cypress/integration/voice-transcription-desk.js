@@ -9,6 +9,13 @@ const streamMethod = '/api/method/raven.api.raven_message.get_messages_with_date
 function fakeRecorder(win, take) {
   const track = { stop: Cypress.sinon.spy() }
   take.stopTrack = track.stop
+  const fetch = win.fetch.bind(win)
+  win.fetch = (input, options) => {
+    if (input === '/api/method/upload_file' && options?.body instanceof win.FormData) {
+      take.upload = { fields: Array.from(options.body.keys()), private: options.body.get('is_private') }
+    }
+    return fetch(input, options)
+  }
   Object.defineProperty(win.navigator, 'mediaDevices', {
     configurable: true,
     value: { getUserMedia: async () => ({ getTracks: () => [track] }) },
@@ -64,6 +71,7 @@ describe('Raven voice transcription on Desk', { testIsolation: false }, () => {
     cy.wrap(take.stopTrack).should('have.been.called')
     cy.get(voiceAction('transcribe')).click()
     cy.wait('@upload')
+    cy.wrap(take).its('upload').should('deep.equal', { fields: ['file', 'is_private'], private: '1' })
     cy.wait('@start').then((interception) => {
       expect(requestBody(interception)).to.deep.equal({ channel_id: channel.name, file_id: 'private-desk-voice' })
     })
