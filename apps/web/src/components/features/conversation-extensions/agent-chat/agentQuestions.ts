@@ -1,7 +1,14 @@
 const ASK_USER_BLOCK = /```ask-user[^\S\r\n]*\r?\n([\s\S]*?)\r?\n```/g
 type ResponseKind = "yes_no" | "single_choice" | "multi_choice" | "input" | "textarea"
 
-export type AgentQuestion = { question: string; kind: "secret" } | {
+export type ProtectedAgentQuestion = {
+    question: string
+    kind: "secret"
+    purpose: string
+    fields: { id: string; label: string }[]
+}
+
+export type AgentQuestion = ProtectedAgentQuestion | {
     question: string
     kind: ResponseKind
     labels: string[]
@@ -11,11 +18,31 @@ export type AgentQuestion = { question: string; kind: "secret" } | {
 
 const responseKinds = new Set<string>(["yes_no", "single_choice", "multi_choice", "input", "textarea"])
 
+function parseSecretFields(value: unknown): ProtectedAgentQuestion["fields"] {
+    if (!Array.isArray(value) || value.length > 10) return []
+    const fields: ProtectedAgentQuestion["fields"] = []
+    const ids = new Set<string>()
+    for (const field of value) {
+        if (!field || typeof field.id !== "string" || !/^[A-Za-z0-9_.-]{1,64}$/.test(field.id)) return []
+        if (typeof field.label !== "string" || !field.label.trim() || ids.has(field.id)) return []
+        fields.push({ id: field.id, label: field.label })
+        ids.add(field.id)
+    }
+    return fields
+}
+
 function parseQuestion(value: string): AgentQuestion | undefined {
     try {
         const data = JSON.parse(value)
         if (typeof data?.question !== "string" || !data.question.trim()) return
-        if (data.kind === "secret" || Array.isArray(data.fields)) return { question: data.question, kind: "secret" }
+        if (data.kind === "secret" || Array.isArray(data.fields)) {
+            return {
+                question: data.question,
+                kind: "secret",
+                purpose: (typeof data.purpose === "string" && data.purpose.trim()) || data.question,
+                fields: data.kind === "secret" ? parseSecretFields(data.fields) : [],
+            }
+        }
         if (!responseKinds.has(data.kind)) return
         const options: unknown[] = Array.isArray(data.options) ? data.options : []
         const suggestions: unknown[] = Array.isArray(data.suggested_answers) ? data.suggested_answers : []

@@ -13,6 +13,7 @@ import { AgentHistory, AgentResults } from "./AgentResults"
 import { AgentVoiceCall } from "./AgentVoiceCall"
 import { AgentRunList } from "./AgentRunList"
 import { agentPromptContent } from "./agentChat"
+import { AgentSecretQuestionContext, getAgentSecretQuestionScope } from "./agentSecretQuestion"
 import { useAgentChat } from "./useAgentChat"
 
 export function AgentChatButton({ channelID }: { channelID: string }) {
@@ -70,7 +71,9 @@ export function AgentChatButton({ channelID }: { channelID: string }) {
                                 </div>
                             </div>
                         )}
-                        <AgentHistory rows={chat.history ?? []} busy={!!busy} perform={perform} onAnswer={insertDraft} />
+                        <AgentSecretQuestionContext.Provider value={getAgentSecretQuestionScope(channelID, chat, open)}>
+                            <AgentHistory rows={chat.history ?? []} busy={!!busy} perform={perform} onAnswer={insertDraft} />
+                        </AgentSecretQuestionContext.Provider>
                     </TabsContent>
                     <TabsContent value="runs" className="max-h-[60dvh] overflow-y-auto pe-1">
                         <AgentRunList events={chat.events ?? []} busy={!!busy} perform={perform} refresh={refreshStatus} showRequest={showRequest} />
