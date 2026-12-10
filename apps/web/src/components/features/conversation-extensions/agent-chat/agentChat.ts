@@ -19,7 +19,7 @@ export type AgentConfirmation = {
 
 export type EnabledAgentChat = {
     enabled: true
-    agent: { name: string; title: string; bot_user: string; starter_prompts?: string[]; voice_enabled?: boolean }
+    agent: { name: string; title: string; bot_user: string; starter_prompts?: string[]; voice_enabled?: boolean; tts_enabled?: boolean }
     private_chat: boolean
     can_create_project?: boolean
     active?: string | null
@@ -33,7 +33,7 @@ export type EnabledAgentChat = {
 
 export type AgentChatWindow = EnabledAgentChat | { enabled: false }
 export type AgentChatOperation = "open" | "new" | "rename" | "pin" | "unpin" | "move" | "fork" | "create_project"
-    | "stop" | "retry" | "approve_tool" | "reject_tool" | "artifact" | "export" | "feedback" | "start_voice" | "end_voice"
+    | "stop" | "retry" | "approve_tool" | "reject_tool" | "artifact" | "export" | "feedback" | "start_voice" | "end_voice" | "speak_reply"
 export type AgentAction = <Result = unknown>(
     operation: AgentChatOperation, payload?: Record<string, string | null>, conversation?: string,
 ) => Promise<Result | undefined>

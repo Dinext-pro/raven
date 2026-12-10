@@ -22,6 +22,7 @@ export function AgentChatButton({ channelID }: { channelID: string }) {
     const setMessageTarget = useSetAtom(messageTargetAtom(channelID))
     const { chat, busy, perform, refresh, requestAction } = useAgentChat(channelID, open, pollStarted)
     if (!chat?.enabled) return null
+    const speechConversation = open && chat.private_chat && chat.agent.tts_enabled ? chat.active ?? undefined : undefined
 
     const refreshStatus = () => {
         setPollStarted(Date.now())
@@ -72,7 +73,8 @@ export function AgentChatButton({ channelID }: { channelID: string }) {
                             </div>
                         )}
                         <AgentSecretQuestionContext.Provider value={getAgentSecretQuestionScope(channelID, chat, open)}>
-                            <AgentHistory rows={chat.history ?? []} busy={!!busy} perform={perform} onAnswer={insertDraft} />
+                            <AgentHistory key={JSON.stringify([channelID, chat.active])} rows={chat.history ?? []}
+                                busy={!!busy} perform={perform} onAnswer={insertDraft} speechConversation={speechConversation} />
                         </AgentSecretQuestionContext.Provider>
                     </TabsContent>
                     <TabsContent value="runs" className="max-h-[60dvh] overflow-y-auto pe-1">

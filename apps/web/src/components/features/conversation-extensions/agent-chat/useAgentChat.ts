@@ -47,7 +47,7 @@ export function useAgentChat(channelID: string, open: boolean, pollStarted: numb
         setBusy(operation)
         try {
             const response = await requestAction<Result>(operation, payload, conversation ?? data.active ?? undefined)
-            if (operation !== "artifact" && operation !== "export") refresh()
+            if (operation !== "artifact" && operation !== "export" && operation !== "speak_reply") refresh()
             return response
         } catch {
             toast.error(_("Could not complete the chat action."))

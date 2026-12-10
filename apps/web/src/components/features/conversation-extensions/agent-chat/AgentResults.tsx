@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm"
 import { Button } from "@components/ui/button"
 import _ from "@lib/translate"
 import { AgentQuestionCard } from "./AgentQuestionCard"
+import { AgentReplyAudio } from "./AgentReplyAudio"
 import { splitAgentQuestions } from "./agentQuestions"
 import { agentArtifactBlob, type AgentAction, type AgentArtifact, type AgentArtifactExport, type AgentConfirmation, type AgentHistoryMessage } from "./agentChat"
 
@@ -91,11 +92,12 @@ export function AgentResults({ artifacts, confirmations, perform, busy }: {
     )
 }
 
-export function AgentHistory({ rows, perform, busy, onAnswer }: {
+export function AgentHistory({ rows, perform, busy, onAnswer, speechConversation }: {
     rows: AgentHistoryMessage[]
     perform: AgentAction
     busy: boolean
     onAnswer: (answer: string) => void
+    speechConversation?: string
 }) {
     const visible = rows.filter((row) => (row.role === "assistant" || row.role === "user") && row.content)
     return (
@@ -108,7 +110,11 @@ export function AgentHistory({ rows, perform, busy, onAnswer }: {
                         <AgentAssistantContent content={row.content ?? ""} onAnswer={index === visible.length - 1 ? onAnswer : undefined} />
                     ) : <p className="whitespace-pre-wrap">{row.content}</p>}
                     {row.role === "assistant" && row.name && (
-                        <div className="flex gap-1">
+                        <div className="flex flex-wrap gap-1">
+                            {speechConversation && (
+                                <AgentReplyAudio key={row.content} message={row.name} conversation={speechConversation}
+                                    busy={busy} perform={perform} />
+                            )}
                             {(["Thumbs Up", "Thumbs Down"] as const).map((feedback) => (
                                 <Button key={feedback} variant="ghost" size="sm" disabled={busy} aria-pressed={row.feedback === feedback}
                                     onClick={() => void perform("feedback", { message: row.name!, feedback })}>
