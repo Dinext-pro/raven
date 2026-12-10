@@ -150,7 +150,7 @@ describe('Raven voice transcription on Desk', { testIsolation: false }, () => {
     assertPlacement()
 
     cy.then(() => { published = true })
-    cy.reload()
+    cy.visit('/app/dinext', { retryOnStatusCodeFailure: true, timeout: 120000 })
     openDeskWidget(channel)
     assertPlacement()
     messageRow(note.name).find(voiceAction('transcribe-message')).should('not.exist')
