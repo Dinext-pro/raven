@@ -99,7 +99,13 @@ describe('Raven native voice transcription on web', { testIsolation: false }, ()
       pasteMention(fixture.testUser)
       cy.get(editor).type('{end}' + draft)
       startRecording(mobile, take)
-      cy.wait('@upload').its('response.statusCode').should('eq', 200)
+      cy.wait('@upload').then(({ request, response }) => {
+        expect(response.statusCode).to.eq(200)
+        const multipart = typeof request.body === 'string' ? request.body : new TextDecoder().decode(request.body)
+        expect(multipart).to.match(/name="is_private"\r?\n\r?\n1\b/)
+        expect(multipart).not.to.include('name="doctype"')
+        expect(multipart).not.to.include('name="docname"')
+      })
 
       cy.get(draftAction).contains('button', transcribe).should('be.enabled').click()
       cy.wait('@start').then((interception) => {
