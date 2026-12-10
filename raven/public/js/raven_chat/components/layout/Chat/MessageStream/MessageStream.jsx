@@ -1,73 +1,88 @@
-import React, { useLayoutEffect } from "react";
-import { fetcher } from "../../../../hooks/useFetch";
-import MessageItem from "../MessageRenderer/MessageItem";
-import DateItem from "../MessageRenderer/DateItem";
-import useSWRSubscription from "swr/subscription";
-/** Fetches messages from the backend and renders them */
-const MessageStream = ({ channelID }) => {
-  const containerRef = React.useRef(null);
+import React, { useLayoutEffect, useMemo, useRef } from 'react'
+import useSWRSubscription from 'swr/subscription'
+import { voiceTranscriptSource } from '../../../../../conversation_extensions/api'
+import { fetcher } from '../../../../hooks/useFetch'
+import DateItem from '../MessageRenderer/DateItem'
+import MessageItem from '../MessageRenderer/MessageItem'
+import VoiceMessageItem from '../MessageRenderer/VoiceMessageItem'
 
-  const scrollToBottom = () => {
-    const scrollHeight = containerRef.current?.scrollHeight;
-    const height = containerRef.current?.clientHeight;
-    containerRef.current?.scrollTo({
-      top: scrollHeight - height,
-      left: 0,
-    });
-  };
+function visibleMessageBlocks(blocks = []) {
+    const sources = new Map()
+    const replies = new Map()
+    const linkedRows = new Set()
 
-  const { data } = useSWRSubscription(
-    `raven.api.raven_message.get_messages_with_dates?channel_id=${channelID}`,
-    (key, { next }) => {
-      //Initial load
-      fetcher(key).then((data) => next(null, data));
-
-      if (channelID) {
-        // Desk can subscribe to its form immediately before opening the chat.
-        // Send the channel subscription independently of the form's throttle.
-        frappe.socketio.emit("doc_subscribe", "Raven Channel", channelID);
-        frappe.socketio.doc_open("Raven Channel", channelID)
-        frappe.realtime.on("message_updated", (event) => {
-          if (event.channel_id !== channelID) return
-          fetcher(key).then((data) => next(null, data));
-        });
-      }
-
-      return () => {
-        frappe.realtime.off("message_updated");
-        frappe.socketio.doc_close("Raven Channel", channelID);
-        try {
-          frappe.socketio.doc_unsubscribe("Raven Channel", channelID);
-        } catch (e) {
-          // console.log(e)
+    for (const { block_type, data } of blocks) {
+        if (block_type === 'message' && data.message_type === 'Voice') sources.set(data.name, data)
+    }
+    for (const { block_type, data } of blocks) {
+        if (block_type !== 'message') continue
+        const source = sources.get(voiceTranscriptSource(data))
+        if (source && source.channel_id === data.channel_id) {
+            if (!replies.has(source.name)) replies.set(source.name, data)
+            linkedRows.add(data.name)
         }
-      }
-    }, { keepPreviousData: true }
-  );
+    }
 
-  useLayoutEffect(() => {
-    // Wait for the content to paint before scrolling
-    setTimeout(() => {
-      scrollToBottom();
-    }, 200);
-  }, [scrollToBottom, data]);
+    const visible = []
+    let date
+    for (const block of blocks) {
+        if (block.block_type === 'date') {
+            date = block
+        } else if (!linkedRows.has(block.data.name)) {
+            if (date) visible.push(date)
+            date = undefined
+            visible.push({ ...block, reply: replies.get(block.data.name) })
+        }
+    }
+    return visible
+}
 
-  return (
-    <div>
-      {/* TODO: Add Loading and Error states */}
-      <div className="raven-message-stream-container" ref={containerRef}>
-        {data?.message.map((message) => {
-          if (message.block_type === "date") {
-            return <DateItem date={message.data} key={message.data} />;
-          } else {
-            return (
-              <MessageItem message={message.data} key={message.data.name} />
-            );
-          }
-        })}
-      </div>
+/** Fetches messages from the backend and renders them. */
+const MessageStream = ({ channelID, canTranscribe }) => {
+    const containerRef = useRef(null)
+
+    const { data } = useSWRSubscription(
+        channelID && 'raven.api.raven_message.get_messages_with_dates?channel_id=' + channelID,
+        (key, { next }) => {
+            const refresh = () => fetcher(key).then((value) => next(null, value), (error) => next(error))
+            const onMessageUpdated = (event) => {
+                if (event.channel_id === channelID) refresh()
+            }
+
+            refresh()
+            // Subscribe independently of the Desk form's throttle.
+            frappe.socketio.emit('doc_subscribe', 'Raven Channel', channelID)
+            frappe.socketio.doc_open('Raven Channel', channelID)
+            frappe.realtime.on('message_updated', onMessageUpdated)
+
+            return () => {
+                frappe.realtime.off('message_updated', onMessageUpdated)
+                frappe.socketio.doc_close('Raven Channel', channelID)
+                frappe.socketio.doc_unsubscribe('Raven Channel', channelID)
+            }
+        },
+    )
+    const blocks = useMemo(() => visibleMessageBlocks(data?.message), [data?.message])
+
+    useLayoutEffect(() => {
+        const timer = setTimeout(() => {
+            const stream = containerRef.current
+            if (stream) stream.scrollTo({ top: stream.scrollHeight - stream.clientHeight, left: 0 })
+        }, 200)
+        return () => clearTimeout(timer)
+    }, [data])
+
+    return <div>
+        <div className='raven-message-stream-container' ref={containerRef}>
+            {blocks.map(({ block_type, data, reply }) => {
+                if (block_type === 'date') return <DateItem date={data} key={data} />
+                if (data.message_type === 'Voice' && data.file) {
+                    return <VoiceMessageItem key={data.name} message={data} reply={reply} canTranscribe={canTranscribe} />
+                }
+                return <MessageItem message={data} key={data.name} />
+            })}
+        </div>
     </div>
-  );
-};
+}
 
-export default MessageStream;
+export default MessageStream

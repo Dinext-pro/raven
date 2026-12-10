@@ -1,11 +1,19 @@
 import React, { useEffect, useRef, useState } from "react"
+import useSWR from "swr"
+import { extensionMethods } from "../../../../conversation_extensions/api"
 import { MessageCard } from "../../../../conversation_extensions/MessageCard"
 import { DictationControls } from "../../../../conversation_extensions/DictationControls"
 
 const buttonClassName = "btn btn-default btn-sm"
 
-function request(method, args, type) {
+export function request(method, args, type) {
     return frappe.call({ method, args, type, silent: true }).then((result) => result.message)
+}
+
+export function useDeskVoiceTranscriptionEnabled(channelID) {
+    const { data } = useSWR(channelID ? extensionMethods.settings : null,
+        () => request(extensionMethods.settings, {}, "GET"), { shouldRetryOnError: false })
+    return data?.enabled === true
 }
 
 export function DeskMessageCard({ messageID }) {

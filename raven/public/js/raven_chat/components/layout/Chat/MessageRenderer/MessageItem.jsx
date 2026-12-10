@@ -5,7 +5,7 @@ import ImageMessageBlock from './renderers/ImageMessageBlock'
 import TiptapRenderer from './renderers/TiptapRenderer'
 import FileMessageBlock from './renderers/FileMessageBlock'
 import { DeskMessageCard } from '../conversationExtensions'
-const MessageItem = ({ message }) => {
+const MessageItem = ({ message, itemRef, voiceActions }) => {
 
     const { name, owner: userID, creation: timestamp, message_reactions, is_continuation, is_reply, linked_message } = message
     const { user, isActive } = useGetUserDetails(userID)
@@ -13,7 +13,7 @@ const MessageItem = ({ message }) => {
     const isOwner = frappe.session.user === userID
 
     return (
-        <div style={{ paddingLeft: '4px', paddingRight: '4px  ' }} data-message-id={message.name} className='message-item'>
+        <div ref={itemRef} style={{ paddingLeft: '4px', paddingRight: '4px  ' }} data-message-id={message.name} className='message-item'>
             <MessageLeftElement message={message} user={user} isActive={isActive} />
             <div>
                 <MessageHeader message={message} user={user} />
@@ -23,7 +23,7 @@ const MessageItem = ({ message }) => {
                 {/* TODO: If it's a reply, then show the linked message */}
 
                 {/* Show message according to type */}
-                <MessageContent message={message} user={user} />
+                <MessageContent message={message} user={user} voiceActions={voiceActions} />
                 {Boolean(message.is_bot_message) && <DeskMessageCard messageID={message.name} /> }
 
                 {/** TODO: Show message reactions */}
@@ -62,7 +62,7 @@ const MessageHeader = ({ message, user }) => {
     </div>
 }
 
-const MessageContent = ({ message, user }) => {
+const MessageContent = ({ message, user, voiceActions }) => {
     return <div>
         {message.text && <TiptapRenderer message={{
             ...message,
@@ -70,8 +70,10 @@ const MessageContent = ({ message, user }) => {
         }} />}
         {message.message_type === 'Image' && <ImageMessageBlock message={message} user={user} />}
         {message.message_type === 'File' && <FileMessageBlock message={message} user={user} />}
-        {message.message_type === 'Voice' && message.file &&
-            <audio aria-label={__('Voice note')} controls preload='none' src={message.file} />}
+        {message.message_type === 'Voice' && message.file && <div className='d-flex flex-column align-items-start'>
+            <audio aria-label={__('Voice note')} controls preload='none' src={message.file} style={{ maxWidth: '100%' }} />
+            {voiceActions}
+        </div>}
     </div>
 }
 
