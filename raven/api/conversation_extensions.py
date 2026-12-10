@@ -71,3 +71,29 @@ def get_voice_transcription(job_id: str | None = None, message_id: str | None = 
 	if message_id:
 		frappe.has_permission("Raven Message", doc=message_id, ptype="read", throw=True)
 	return _resolve("raven_get_voice_transcription", job_id=job_id, message_id=message_id) or {"status": "idle"}
+
+
+@frappe.whitelist(methods=["GET"])
+def get_agent_chat(channel_id: str, bot_user: str | None = None, conversation: str | None = None):
+	frappe.has_permission("Raven Channel", doc=channel_id, ptype="read", throw=True)
+	return _resolve(
+		"raven_get_agent_chat", channel_id=channel_id, bot_user=bot_user, conversation=conversation
+	) or {"enabled": False}
+
+
+@frappe.whitelist(methods=["POST"])
+def act_on_agent_chat(
+	channel_id: str,
+	operation: str,
+	bot_user: str | None = None,
+	conversation: str | None = None,
+	payload: dict | str | None = None,
+):
+	frappe.has_permission("Raven Channel", doc=channel_id, ptype="read", throw=True)
+	result = _resolve(
+		"raven_act_on_agent_chat", channel_id=channel_id, operation=operation,
+		bot_user=bot_user, conversation=conversation, payload=payload,
+	)
+	if result is None:
+		frappe.throw(_("This chat action is unavailable."))
+	return result

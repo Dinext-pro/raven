@@ -370,7 +370,11 @@ const ChatInput = forwardRef<HTMLFormElement, ChatInputProps>(({ channelID, isDi
     // attach path outside this subtree) can refocus the editor after a drop.
     useEffect(() => {
         if (!editor) return
-        return registerComposerFocus(channelID, () => editor.commands.focus())
+        return registerComposerFocus(
+            channelID,
+            () => editor.commands.focus(),
+            (content) => !editor.isDestroyed && editor.commands.insertContentAt(editor.state.doc.content.size, content),
+        )
     }, [channelID, editor])
 
     const cancelReply = useCallback(() => {

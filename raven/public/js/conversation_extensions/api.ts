@@ -5,6 +5,8 @@ export const extensionMethods = {
     transcribe: "raven.api.conversation_extensions.transcribe_draft",
     startVoiceTranscription: "raven.api.conversation_extensions.start_voice_transcription",
     getVoiceTranscription: "raven.api.conversation_extensions.get_voice_transcription",
+    agentChat: "raven.api.conversation_extensions.get_agent_chat",
+    agentChatAction: "raven.api.conversation_extensions.act_on_agent_chat",
 }
 
 export type ExtensionRequest = <Result>(

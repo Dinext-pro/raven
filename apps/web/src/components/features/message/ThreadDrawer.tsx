@@ -175,6 +175,7 @@ export default function ThreadDrawer({
                 so a drop can't stage files there's no composer to send them from. */}
             <FileDropZone channelID={threadID ?? ""} disabled={composerGate.state !== "composer"}>
                 <ThreadHeader
+                        channelID={threadID}
                     onClose={onClose}
                     onOpenChannel={showOpenChannel ? onOpenChannel : undefined}
                     onLeave={onLeaveThread}

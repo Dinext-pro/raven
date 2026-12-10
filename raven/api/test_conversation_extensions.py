@@ -90,3 +90,31 @@ class TestConversationExtensions(TestCase):
 				api.start_voice_transcription("channel")
 			with self.assertRaises(frappe.ValidationError):
 				api.get_voice_transcription(job_id="job", message_id="voice")
+
+	def test_get_agent_chat_is_disabled_without_adapter(self):
+		with patch.object(frappe, "has_permission"), patch.object(frappe, "get_hooks", return_value=[]):
+			self.assertEqual(api.get_agent_chat("channel"), {"enabled": False})
+
+	def test_read_agent_chat_checks_channel_before_hook(self):
+		with (
+			patch.object(frappe, "has_permission", side_effect=frappe.PermissionError),
+			patch.object(api, "_resolve") as resolve,
+		):
+			with self.assertRaises(frappe.PermissionError):
+				api.get_agent_chat("restricted-channel", bot_user="bot")
+			resolve.assert_not_called()
+
+	def test_act_on_agent_chat_passes_conversation_and_options_to_adapter(self):
+		with (
+			patch.object(frappe, "has_permission") as permission,
+			patch.object(api, "_resolve", return_value={"conversation": "fork"}) as resolve,
+		):
+			self.assertEqual(
+				api.act_on_agent_chat("channel", "fork", "bot", "original", '{"mode": "summary"}'),
+				{"conversation": "fork"},
+			)
+		permission.assert_called_once_with("Raven Channel", doc="channel", ptype="read", throw=True)
+		resolve.assert_called_once_with(
+			"raven_act_on_agent_chat", channel_id="channel", operation="fork", bot_user="bot",
+			conversation="original", payload='{"mode": "summary"}',
+		)

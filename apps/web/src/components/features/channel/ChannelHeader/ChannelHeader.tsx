@@ -1,4 +1,5 @@
 import { Button } from "@components/ui/button"
+import { AgentChatButton } from "@components/features/conversation-extensions/agent-chat/AgentChatButton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@components/ui/tooltip"
 import { ArrowUpRight, ChevronLeft, Pin, Star } from "lucide-react"
 import { ChannelIcon } from "@components/common/ChannelIcon/ChannelIcon"
@@ -131,6 +132,7 @@ const ChannelHeader = ({ channelID, showActions = true, onOpenChannel }: Channel
                         <TooltipContent>{_('Open channel')}</TooltipContent>
                     </Tooltip>
                 )}
+                {shouldShowActions && <AgentChatButton key={channelID} channelID={channelID} />}
                 {shouldShowActions && <ChannelMembers onClick={onOpenMembers} channelID={channelID} />}
             </div>
         </div>
