@@ -32,7 +32,7 @@ import { VoiceComposer } from "./VoiceComposer"
 import { useVoiceRecording } from "./useVoiceRecording"
 import { canRecordVoice } from "./recordingFormat"
 import { replyContext } from "./replyContext"
-import { loadDraft, saveDraft } from "./draft"
+import { appendTranscriptToEditor, loadDraft, saveDraft } from "./draft"
 import { useTypingEmitter } from "@stores/typing/useTypingEmitter"
 import { TypingIndicator } from "./TypingIndicator"
 import { useIsMobile } from "@hooks/use-mobile"
@@ -472,7 +472,14 @@ const ChatInput = forwardRef<HTMLFormElement, ChatInputProps>(({ channelID, isDi
                             <>
                                 {recording && (
                                     <div className="border-t border-outline-gray-2 bg-surface-base">
-                                        <VoiceComposer ref={voice.composerRef} layout="row" onSend={voice.send} onClose={voice.close} />
+                                        <VoiceComposer
+                                            ref={voice.composerRef}
+                                            layout="row"
+                                            channelID={channelID}
+                                            onSend={voice.send}
+                                            onClose={voice.close}
+                                            onInsertTranscript={(text) => appendTranscriptToEditor(editor, text)}
+                                        />
                                     </div>
                                 )}
                                 {/*
@@ -527,8 +534,10 @@ const ChatInput = forwardRef<HTMLFormElement, ChatInputProps>(({ channelID, isDi
                                     // The recorder takes the editor's place; the toolbar stays, inert, and Send sends the note.
                                     <VoiceComposer
                                         layout="inline"
+                                        channelID={channelID}
                                         onSend={voice.send}
                                         onClose={voice.close}
+                                        onInsertTranscript={(text) => appendTranscriptToEditor(editor, text)}
                                         sendSlot={voice.sendSlot}
                                         renderSend={(control) => (
                                             <SendButton

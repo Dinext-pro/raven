@@ -9,6 +9,7 @@ import {
     markLoading,
     patchMessage,
     reinsertMessages,
+    rememberVoiceTranscript,
     removeMessage,
     removeOptimisticBatch,
     setOptimisticStatus,
@@ -262,6 +263,11 @@ class ChannelMessagesStore {
     }
 
     /** ----- Event-shaped entry points (socket dispatcher and optimistic sends call these) ----- */
+
+    voiceTranscriptReceived(channelID: string, message: Message) {
+        if (!this.isHydrated(channelID)) return
+        this.update(channelID, rememberVoiceTranscript(this.getState(channelID), message))
+    }
 
     messageCreated(channelID: string, message: Message) {
         this.update(channelID, upsertMessage(this.getState(channelID), message))

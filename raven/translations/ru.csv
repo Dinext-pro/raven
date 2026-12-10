@@ -84,3 +84,9 @@ Voice note,Голосовое сообщение
 Voice note · {0},Голосовое сообщение · {0}
 Voice notes can be up to 10 minutes long,Голосовое сообщение может длиться до 10 минут
 Your voice note couldn't be sent,Не удалось отправить голосовое сообщение
+Transcribe voice note,Расшифровать голосовое сообщение
+Insert into message,Вставить в сообщение
+Could not transcribe the voice note. Try again.,Не удалось расшифровать голосовое сообщение. Повторите попытку.
+Voice transcription is unavailable,Расшифровка голосовых сообщений недоступна
+Select a voice note or a recording,Выберите голосовое сообщение или запись
+Select a transcription job or a voice note,Выберите задание на расшифровку или голосовое сообщение

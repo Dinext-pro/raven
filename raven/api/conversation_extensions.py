@@ -45,3 +45,29 @@ def transcribe_draft(channel_id: str, filename: str, b64data: str):
 	if result is None:
 		frappe.throw(_("Dictation is unavailable"))
 	return result
+
+
+@frappe.whitelist(methods=["POST"])
+def start_voice_transcription(channel_id: str, message_id: str | None = None, file_id: str | None = None):
+	if bool(message_id) == bool(file_id):
+		raise frappe.ValidationError(_("Select a voice note or a recording"))
+	frappe.has_permission("Raven Channel", doc=channel_id, ptype="read", throw=True)
+	if message_id:
+		frappe.has_permission("Raven Message", doc=message_id, ptype="read", throw=True)
+	if not get_dictation_settings().get("enabled"):
+		frappe.throw(_("Voice transcription is unavailable"))
+	result = _resolve(
+		"raven_start_voice_transcription", channel_id=channel_id, message_id=message_id, file_id=file_id
+	)
+	if result is None:
+		frappe.throw(_("Voice transcription is unavailable"))
+	return result
+
+
+@frappe.whitelist(methods=["GET"])
+def get_voice_transcription(job_id: str | None = None, message_id: str | None = None):
+	if bool(job_id) == bool(message_id):
+		raise frappe.ValidationError(_("Select a transcription job or a voice note"))
+	if message_id:
+		frappe.has_permission("Raven Message", doc=message_id, ptype="read", throw=True)
+	return _resolve("raven_get_voice_transcription", job_id=job_id, message_id=message_id) or {"status": "idle"}
