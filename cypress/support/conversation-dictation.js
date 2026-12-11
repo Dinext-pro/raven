@@ -12,6 +12,8 @@ const failures = {
 }
 
 function stubMicrophone(win, mode, recording) {
+  // This fixture exercises the Web Audio fallback without Raven's native MediaRecorder.
+  Object.defineProperty(win, 'MediaRecorder', { configurable: true, value: undefined })
   const getUserMedia = Cypress.sinon.stub()
   recording.microphone = getUserMedia
   recording.track = { stop: Cypress.sinon.spy() }
