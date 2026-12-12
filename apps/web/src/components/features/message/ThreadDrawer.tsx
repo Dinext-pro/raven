@@ -175,6 +175,7 @@ export default function ThreadDrawer({
                 so a drop can't stage files there's no composer to send them from. */}
             <FileDropZone channelID={threadID ?? ""} disabled={composerGate.state !== "composer"}>
                 <ThreadHeader
+                        channelID={threadID}
                     onClose={onClose}
                     onOpenChannel={showOpenChannel ? onOpenChannel : undefined}
                     onLeave={onLeaveThread}
@@ -205,7 +206,7 @@ export default function ThreadDrawer({
                 {/* Message input — posts into the thread channel (or skeleton / not-member banner) */}
                 <div className="shrink-0">
                     <ComposerArea gate={composerGate} isThread>
-                        {threadID && <ChatInput channelID={threadID} ref={threadInputRef} isDirectMessage={parentIsDM} parentChannelID={parentChannelID} disableSchedule />}
+                        {threadID && <ChatInput key={threadID} channelID={threadID} ref={threadInputRef} isDirectMessage={parentIsDM} parentChannelID={parentChannelID} disableSchedule />}
                     </ComposerArea>
                 </div>
             </FileDropZone>

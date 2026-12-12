@@ -1,3 +1,4 @@
+import { AgentChatButton } from "@components/features/conversation-extensions/agent-chat/AgentChatButton"
 import { Badge } from "@components/ui/badge"
 import { Button } from "@components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@components/ui/tooltip"
@@ -184,6 +185,7 @@ export function DMChannelHeader({ peer, channelID, showActions = true, onOpenCha
                 </div>
             </div>
 
+            {shouldShowActions && isBot && !isDisabled && <AgentChatButton key={channelID} channelID={channelID} />}
             {/* Right: Open channel (panes) + command menu (mobile) + Call */}
             {onOpenChannel && !isMobile && <div className="items-center gap-1 ml-auto flex">
                 <Tooltip>

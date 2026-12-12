@@ -1,6 +1,7 @@
 import type { Message } from "@raven/types/common/Message"
 import { getDateObject } from "@lib/date"
 import { isThreadParent } from "@utils/messageUtils"
+import { loadedVoiceTranscriptSource } from "./voiceTranscript"
 import { ChannelMessagesState, DateBlock, MessageBatchBlock, StreamBlock, UnreadBlock } from "./types"
 
 /**
@@ -108,8 +109,18 @@ const buildBlocks = (
     firstUnreadMessage: string | null,
 ): StreamBlock[] => {
     const pinnedIds = parsePinnedIds(pinnedMessagesString)
+    const transcripts = new Map<string, Message>()
+    const attached = new Map<string, string>()
+    for (const message of state.byId.values()) {
+        const sourceID = loadedVoiceTranscriptSource(state.byId, message)
+        if (!sourceID) continue
+        transcripts.set(sourceID, message)
+        attached.set(message.name, sourceID)
+    }
+
     const messages: Message[] = []
     for (const id of state.order) {
+        if (attached.has(id)) continue
         const message = state.byId.get(id)
         if (message) messages.push(message)
     }
@@ -117,9 +128,15 @@ const buildBlocks = (
     // The "New messages" divider goes before the first unread message, identified by the
     // FROZEN id captured at entry (not a live timestamp) — so a message you send, or one that
     // arrives while you're watching, never moves or spawns the line. -1 when caught up.
-    const firstUnreadIndex = firstUnreadMessage ? messages.findIndex((m) => m.name === firstUnreadMessage) : -1
+    const unreadAnchor = firstUnreadMessage ? attached.get(firstUnreadMessage) ?? firstUnreadMessage : null
+    const firstUnreadIndex = unreadAnchor ? messages.findIndex((message) => message.name === unreadAnchor) : -1
 
     const blocks: StreamBlock[] = []
+    const appendTranscript = (source: Message) => {
+        const transcript = transcripts.get(source.name)
+        if (!transcript) return
+        blocks.push(decorate(transcript, 0, pinnedIds.has(transcript.name) ? 1 : 0))
+    }
     let previous: Message | null = null
     /** First message of the current group, for the group span rule. */
     let groupStart: Message | null = null
@@ -160,6 +177,7 @@ const buildBlocks = (
                     const memberContinuation = isContinuationOf(member, runPrevious, groupStart) ? 1 : 0
                     if (!memberContinuation) groupStart = member
                     blocks.push(decorate(member, memberContinuation, pinnedIds.has(member.name) ? 1 : 0))
+                    appendTranscript(member)
                     runPrevious = member
                 }
                 previous = runPrevious
@@ -177,6 +195,7 @@ const buildBlocks = (
                     is_continuation: isContinuation,
                 }
                 blocks.push(batch)
+                members.forEach(appendTranscript)
                 // The next message's continuation compares against the batch's last member
                 previous = members[members.length - 1]
                 continue
@@ -192,6 +211,7 @@ const buildBlocks = (
         // SPLIT path keeps name keys (its members share a batch id).
         const renderKey = message.message_batch_id ? `single-${message.message_batch_id}` : undefined
         blocks.push(decorate(message, isContinuation, pinnedIds.has(message.name) ? 1 : 0, renderKey))
+        appendTranscript(message)
         previous = message
     }
     return blocks

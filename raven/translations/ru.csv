@@ -46,6 +46,23 @@ You're not a member of this channel.,Вы не участник этого ка�
 {0} created this thread.,{0} создал обсуждение.
 {0} joined.,{0} присоединился к каналу.
 {0} left.,{0} покинул канал.
+Message details,Подробности сообщения,
+Confirm,Подтвердить,
+Decline,Отклонить,
+The decision could not be saved. Check the current status and try again.,Не удалось сохранить решение. Проверьте текущий статус и попробуйте ещё раз.,
+Start dictation,Начать диктовку,
+Dictate,Диктовать,
+Stop and transcribe,Завершить запись,
+Cancel,Отменить,
+Transcribing…,Распознаём речь…,
+No speech was detected.,Речь не распознана.,
+Dictation failed. Try again.,Не удалось распознать речь. Попробуйте ещё раз.,
+This browser cannot record audio here.,Запись звука недоступна в этом браузере.,
+Could not access the microphone. Check your browser permissions.,Нет доступа к микрофону. Проверьте разрешения браузера.,
+Invalid message action,Недопустимое действие с сообщением,
+This message action is unavailable,Действие с сообщением недоступно,
+Dictation is unavailable,Диктовка недоступна,
+Change applied,Выполнено
 Could not start recording,Не удалось начать запись
 Could not upload the voice note,Не удалось загрузить голосовое сообщение
 Couldn't play. Tap to retry,"Не удалось воспроизвести. Нажмите, чтобы повторить."
@@ -67,3 +84,57 @@ Voice note,Голосовое сообщение
 Voice note · {0},Голосовое сообщение · {0}
 Voice notes can be up to 10 minutes long,Голосовое сообщение может длиться до 10 минут
 Your voice note couldn't be sent,Не удалось отправить голосовое сообщение
+Transcribe voice note,Расшифровать голосовое сообщение
+Insert into message,Вставить в сообщение
+Could not transcribe the voice note. Try again.,Не удалось расшифровать голосовое сообщение. Повторите попытку.
+Voice transcription is unavailable,Расшифровка голосовых сообщений недоступна
+Select a voice note or a recording,Выберите голосовое сообщение или запись
+Select a transcription job or a voice note,Выберите задание на расшифровку или голосовое сообщение
+Agent chat,Чат с агентом
+Agent conversations,Диалоги с агентом
+Conversations,Диалоги
+Runs,Запуски
+Results,Результаты
+Insert a starter prompt,Вставить подсказку
+The message composer is unavailable.,Редактор сообщения недоступен.
+Pinned conversations,Закреплённые диалоги
+Recent conversations,Недавние диалоги
+Select a conversation,Выберите диалог
+Current conversation,Текущий диалог
+Untitled conversation,Диалог без названия
+New conversation,Новый диалог
+Rename conversation,Переименовать диалог
+Fork conversation,Создать ветку диалога
+Create project,Создать проект
+No project,Без проекта
+Full history,Вся история
+Last output,Последний ответ
+Optional title,Название по желанию
+Refresh run status,Обновить статус запуска
+View request,Открыть запрос
+No agent requests in this conversation.,В этом разговоре ещё не было запросов к агенту.
+No results or approval requests yet.,Результатов и запросов на подтверждение пока нет.
+No messages in this conversation.,В этом диалоге пока нет сообщений.
+Tool approval,Подтверждение действия
+Recipients,Получатели
+Template,Шаблон
+Download {0},Скачать {0}
+Download text,Скачать текст
+The download is unavailable.,Не удалось подготовить файл для скачивания.
+Could not complete the chat action.,Не удалось выполнить действие в чате.
+Helpful,Полезно
+Not helpful,Не помогло
+Answer,Ответ
+Insert answer,Вставить ответ
+This question requires a protected response.,Для этого вопроса нужен защищённый ответ.
+Voice call,Голосовой вызов
+Start voice call,Начать голосовой вызов
+Voice call connected,Голосовой вызов подключён
+Voice call ended,Голосовой вызов завершён
+The voice call is unavailable.,Голосовой вызов недоступен.
+Mute microphone,Выключить микрофон
+Unmute microphone,Включить микрофон
+End call,Завершить вызов
+Call captions,Субтитры вызова
+Insert protected answer,Вставить защищённый ответ
+Could not store the protected answer. Try again.,Не удалось сохранить защищённый ответ. Повторите попытку.

@@ -251,13 +251,13 @@ def is_workspace_member(workspace_id: str, user: str = None) -> bool:
 	return user in all_members
 
 
-def get_channel_members(channel_id: str):
+def get_channel_members(channel_id: str, *, use_cache: bool = True):
 	"""
 	Gets all members of a channel from the cache as a map - also includes the type of the user
 	"""
 	cache_key = f"raven:channel_members:{channel_id}"
 
-	data = frappe.cache().get_value(cache_key)
+	data = frappe.cache().get_value(cache_key) if use_cache else None
 	if data:
 		return data
 
@@ -282,7 +282,8 @@ def get_channel_members(channel_id: str):
 	members = query.run(as_dict=True)
 
 	data = {member.user_id: member for member in members}
-	frappe.cache().set_value(cache_key, data)
+	if use_cache:
+		frappe.cache().set_value(cache_key, data)
 	return data
 
 
