@@ -31,7 +31,7 @@ export type EnabledAgentChat = {
     confirmations?: AgentConfirmation[]
 }
 
-export type AgentChatWindow = EnabledAgentChat | { enabled: false }
+export type AgentChatWindow = EnabledAgentChat | { enabled: false; provider_available?: boolean }
 export type AgentChatOperation = "open" | "new" | "rename" | "pin" | "unpin" | "move" | "fork" | "create_project"
     | "stop" | "retry" | "approve_tool" | "reject_tool" | "artifact" | "export" | "feedback" | "start_voice" | "end_voice" | "speak_reply"
 export type AgentAction = <Result = unknown>(

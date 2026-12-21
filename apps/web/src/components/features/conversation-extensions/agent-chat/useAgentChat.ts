@@ -24,9 +24,13 @@ export function useAgentChat(channelID: string, open: boolean, pollStarted: numb
 
     const refresh = useCallback(() => { void mutate() }, [mutate])
 
-    useEffect(() => subscribeToMessageEvents((event) => {
-        if (event.channelID === channelID && event.kind === "created" && (open || !data?.enabled)) refresh()
-    }), [channelID, data?.enabled, open, refresh])
+    const providerUnavailable = data?.enabled === false && data.provider_available === false
+    useEffect(() => {
+        if (providerUnavailable) return
+        return subscribeToMessageEvents((event) => {
+            if (event.channelID === channelID && event.kind === "created" && (open || !data?.enabled)) refresh()
+        })
+    }, [channelID, data?.enabled, open, providerUnavailable, refresh])
 
     const botUser = data?.enabled ? data.agent.bot_user : undefined
     const requestAction: AgentChatRequest = useCallback(async <Result,>(

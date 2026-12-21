@@ -15,7 +15,7 @@ export function VoiceDraftTranscription({ channelID, fileID, disabled, onInsert 
     onInsert: (text: string) => void
 }) {
     const enabled = useVoiceTranscriptionEnabled()
-    const { start, result, running, failed } = useVoiceTranscription(channelID, fileID ? { file_id: fileID } : undefined)
+    const { start, result, running, failed } = useVoiceTranscription(channelID, enabled && fileID ? { file_id: fileID } : undefined)
     if (!enabled) return null
 
     const text = result?.status === "done" ? result.text?.trim() : undefined
@@ -42,7 +42,8 @@ export function VoiceDraftTranscription({ channelID, fileID, disabled, onInsert 
 function PublishedTranscriptionAction({ message, canStart }: { message: Message; canStart: boolean }) {
     const enabled = useVoiceTranscriptionEnabled()
     const transcript = usePublishedVoiceTranscript(message.channel_id, message.name)
-    const { start, running, failed } = useVoiceTranscription(message.channel_id, { message_id: message.name })
+    const source = enabled && canStart && !transcript ? { message_id: message.name } : undefined
+    const { start, running, failed } = useVoiceTranscription(message.channel_id, source)
     if (!enabled || !canStart || transcript) return null
 
     return (

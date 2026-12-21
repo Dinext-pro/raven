@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run from the installed Raven checkout with bench, Node and Cypress available.
-# Set RAVEN_UI_QA_PROJECT to select another existing synthetic project.
+# Set RAVEN_UI_QA_PROJECT to the existing synthetic project for this run.
 set -euo pipefail
 
 bench_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)"
@@ -9,7 +9,7 @@ run_id="$("$python" -c 'import secrets; print(secrets.token_hex(10))')"
 export CYPRESS_dictationUser="raven-dictation-ui-$run_id@example.invalid"
 export CYPRESS_dictationPassword="$("$python" -c 'import secrets; print(secrets.token_urlsafe(24))')"
 export CYPRESS_dictationSubject="Raven dictation failure test $run_id"
-export CYPRESS_dictationProject="${RAVEN_UI_QA_PROJECT:-QA-AI-FA85F4EA}"
+export CYPRESS_dictationProject="${RAVEN_UI_QA_PROJECT:?Select an existing synthetic project}"
 export ELECTRON_EXTRA_LAUNCH_ARGS="${ELECTRON_EXTRA_LAUNCH_ARGS:+$ELECTRON_EXTRA_LAUNCH_ARGS }--disable-gpu --disable-dev-shm-usage"
 
 fixture() {

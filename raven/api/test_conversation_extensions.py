@@ -93,6 +93,10 @@ class TestConversationExtensions(TestCase):
 
 	def test_get_agent_chat_is_disabled_without_adapter(self):
 		with patch.object(frappe, "has_permission"), patch.object(frappe, "get_hooks", return_value=[]):
+			self.assertEqual(api.get_agent_chat("channel"), {"enabled": False, "provider_available": False})
+
+	def test_agent_chat_can_remain_disabled_on_one_channel_with_an_adapter(self):
+		with patch.object(frappe, "has_permission"), patch.object(api, "_resolve", return_value={"enabled": False}):
 			self.assertEqual(api.get_agent_chat("channel"), {"enabled": False})
 
 	def test_read_agent_chat_checks_channel_before_hook(self):

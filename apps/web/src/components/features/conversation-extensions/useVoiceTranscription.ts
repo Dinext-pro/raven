@@ -46,7 +46,7 @@ export function useVoiceTranscription(channelID: string, source?: VoiceTranscrip
     const [startFailed, setStartFailed] = useState(false)
     const scope = useRef<AbortController | null>(null)
     const published = Boolean(messageID)
-    const jobID = !published && isVoiceTranscriptionPending(submission?.status) ? submission?.job_id : undefined
+    const jobID = fileID && !published && isVoiceTranscriptionPending(submission?.status) ? submission?.job_id : undefined
     let selection: VoiceTranscriptionSelection | undefined
     if (messageID) selection = { message_id: messageID }
     else if (jobID) selection = { job_id: jobID }

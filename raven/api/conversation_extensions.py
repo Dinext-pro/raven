@@ -76,9 +76,12 @@ def get_voice_transcription(job_id: str | None = None, message_id: str | None = 
 @frappe.whitelist(methods=["GET"])
 def get_agent_chat(channel_id: str, bot_user: str | None = None, conversation: str | None = None):
 	frappe.has_permission("Raven Channel", doc=channel_id, ptype="read", throw=True)
-	return _resolve(
+	result = _resolve(
 		"raven_get_agent_chat", channel_id=channel_id, bot_user=bot_user, conversation=conversation
-	) or {"enabled": False}
+	)
+	if result is not None:
+		return result
+	return {"enabled": False, "provider_available": bool(frappe.get_hooks("raven_get_agent_chat"))}
 
 
 @frappe.whitelist(methods=["POST"])

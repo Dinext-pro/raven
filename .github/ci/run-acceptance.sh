@@ -91,17 +91,49 @@ if [[ "$phase" == compatibility ]]; then
   frappe_cli --site "$site" run-tests --app dinext_raven --module dinext_raven.tests.test_document_channels --junit-xml-output "$reports/test_document_channels.xml"
   frappe_cli --site "$site" run-tests --app dinext_raven --module dinext_raven.tests.test_translations --junit-xml-output "$reports/test_translations.xml"
 else
-  (cd sites && python - "$site" <<'PYTHON'
+  export RAVEN_CONVERSATION_TESTS=1
+  export CYPRESS_dictationUser="raven-conversation-ci@example.invalid"
+  export CYPRESS_dictationPassword="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
+  export CYPRESS_dictationSubject="Raven CI conversation fixture"
+  echo "::add-mask::$CYPRESS_dictationPassword"
+  project_file="$bench_dir/raven-conversation-project"
+  (cd sites && python - "$site" "$project_file" <<'PYTHON'
+import json
+import os
+from pathlib import Path
 import sys
 
 import frappe
 from frappe.desk.page.setup_wizard.setup_wizard import enable_setup_wizard_complete
+from frappe.utils.password import update_password
 
 frappe.init(sys.argv[1])
 frappe.connect()
 for app_name in ("frappe", "erpnext"):
     enable_setup_wizard_complete(app_name)
 frappe.db.set_single_value("System Settings", "setup_complete", 1)
+frappe.set_user("Administrator")
+company = frappe.get_doc({
+    "doctype": "Company", "company_name": "Raven UI Acceptance", "abbr": "RUI",
+    "country": "United States", "default_currency": "USD",
+    "create_chart_of_accounts_based_on": "Standard Template", "chart_of_accounts": "Standard",
+}).insert()
+frappe.db.set_single_value("Global Defaults", "default_company", company.name)
+project = frappe.get_doc({
+    "doctype": "Project", "project_name": "Raven UI Acceptance", "company": company.name,
+}).insert()
+
+email = os.environ["CYPRESS_dictationUser"]
+user = frappe.get_doc({
+    "doctype": "User", "email": email, "first_name": "Raven UI Acceptance",
+    "language": "ru", "send_welcome_email": 0, "user_type": "System User",
+    "onboarding_status": json.dumps({"Dinext Workspace Orientation": {"is_complete": True}}),
+}).insert()
+user.add_roles("System Manager", "Raven User", "Raven Admin", "Projects User")
+frappe.db.set_value("Raven User", {"user": email}, "onboarded", 1)
+update_password(email, os.environ["CYPRESS_dictationPassword"])
+Path(sys.argv[2]).write_text(project.name + "\n")
+
 # Older dinext_common fixtures reference a filename replaced by its bundle.
 legacy = "/assets/dinext_common/js/form_conflict_merge.js"
 for row in frappe.get_all("Client Script", filters={"dt": "Task", "enabled": 1}, fields=["name", "script"]):
@@ -113,6 +145,8 @@ frappe.clear_cache()
 frappe.destroy()
 PYTHON
   )
+  read -r CYPRESS_dictationProject < "$project_file"
+  export CYPRESS_dictationProject
   (cd sites && DEV_SERVER=1 python -m frappe.utils.bench_helper frappe --site "$site" serve --port 8000 --noreload) > "$reports/web.log" 2>&1 & web_pid=$!
   trap 'kill "$web_pid" 2>/dev/null || true; tail -n 30 "$reports/web.log"' EXIT
   curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 2 "http://127.0.0.1:8000/api/method/ping"
