@@ -72,9 +72,9 @@ export function registerDictationTests(fixture, scenarios) {
       const send = '/api/method/' + 'raven.api.raven_message.' + (isDesk ? 'send_message' : 'send_message_with_attachments')
       if (surface === 'mobile web') cy.viewport(390, 844)
 
-      cy.intercept('GET', extensions + 'get_dictation_settings', {
+      cy.intercept({ method: 'GET', pathname: extensions + 'get_dictation_settings' }, {
         body: { message: { enabled: true, max_seconds: 30, max_bytes: 1048576 } },
-      })
+      }).as('dictationSettings')
       cy.intercept('POST', extensions + 'transcribe_draft', {
         statusCode, body: { message: 'Speech recognition unavailable' },
       }).as('transcribe')
@@ -94,6 +94,7 @@ export function registerDictationTests(fixture, scenarios) {
         cy.get(enter).type('{end}' + text)
       }
 
+      cy.wait('@dictationSettings').its('response.body.message.enabled').should('eq', true)
       cy.get(scope + start).should('be.visible').click()
       if (capturesAudio) {
         cy.get(scope + stop).should('be.visible').then(() => {

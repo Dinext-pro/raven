@@ -99,7 +99,7 @@ describe('Raven agent chat controls', { testIsolation: false }, () => {
     cy.get('[role="dialog"]').contains('[role="tab"]', /^(Runs|Запуски)$/).click()
     cy.get('[role="dialog"]').contains('Partial private answer').should('be.visible')
     cy.get('[role="dialog"]').find('[role="status"][data-status="Pending"]').parent()
-      .contains('button', /^(Stop|Остановить)$/).click()
+      .contains('button', /^(Stop|Остановить|Стоп)$/).click()
     cy.wait('@action').then((interception) => expect(requestBody(interception).operation).to.eq('stop'))
 
     cy.get('[role="dialog"]').contains('[role="tab"]', /^(Results|Результаты)$/).click()
