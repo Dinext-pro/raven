@@ -79,15 +79,14 @@ export function registerDictationTests(fixture, scenarios) {
         statusCode, body: { message: 'Speech recognition unavailable' },
       }).as('transcribe')
       cy.intercept('POST', send).as('send')
-      cy.visit(isDesk ? '/app' : channel.route, {
-        timeout: isDesk ? 120000 : undefined,
-        onBeforeLoad: (win) => stubMicrophone(win, failure, recording),
-      })
-
       if (isDesk) {
+        cy.visit('/app/dinext', { timeout: 120000 })
+        cy.window().then((win) => stubMicrophone(win, failure, recording))
         openDeskWidget(channel)
+        cy.get(scope + '[data-testid="raven-desk-voice-record"]').should('not.exist')
         cy.get(enter).type('@' + testUser + ' ' + text)
       } else {
+        cy.visit(channel.route, { onBeforeLoad: (win) => stubMicrophone(win, failure, recording) })
         cy.get(enter).click()
         pasteMention(testUser)
         cy.get(enter).find('[data-type="userMention"]').should('have.attr', 'data-id', testUser)
