@@ -1,4 +1,5 @@
 import { X, MoreVertical, LogOut, Trash2, ChevronLeft, ArrowUpRight } from "lucide-react"
+import { AgentChatButton } from "@components/features/conversation-extensions/agent-chat/AgentChatButton"
 import { Button } from "@components/ui/button"
 import {
     DropdownMenu,
@@ -17,6 +18,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@components/ui/tooltip"
 const MENU_EXIT_MS = 150
 
 export interface ThreadHeaderProps {
+    channelID?: string
     /** Close the thread (route back to the parent channel). */
     onClose: () => void
     /** Open the parent channel with this thread open and its root message selected.
@@ -37,7 +39,7 @@ export interface ThreadHeaderProps {
 /** The thread drawer's title bar: name, the actions menu (leave / delete), and close.
  *  Mobile shows a BACK chevron on the left (threads are full-page there — back, not
  *  close, is the right affordance); desktop keeps the X on the right. */
-export const ThreadHeader = ({ onClose, onOpenChannel, onLeave, onRequestDelete, leaving, canLeave, canDelete }: ThreadHeaderProps) => {
+export const ThreadHeader = ({ channelID, onClose, onOpenChannel, onLeave, onRequestDelete, leaving, canLeave, canDelete }: ThreadHeaderProps) => {
 
     const isMobile = useIsMobile()
     // Every thread lives on a real route (channel/DM `/thread/`, the `/threads` page, or
@@ -58,6 +60,7 @@ export const ThreadHeader = ({ onClose, onOpenChannel, onLeave, onRequestDelete,
             <h2 className="md:text-base md:font-medium text-lg-medium text-ink-gray-8">{_("Thread")}</h2>
         </div>
         <div className="flex items-center gap-2">
+            {channelID && <AgentChatButton key={channelID} channelID={channelID} />}
             {/* Desktop: a standalone icon with a tooltip. On mobile the same
                 action lives INSIDE the menu below instead — touch has no
                 tooltips, so a bare arrow icon says nothing, and the tight

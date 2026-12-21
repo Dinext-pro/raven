@@ -2,9 +2,10 @@ import frappe
 from raven.tests import RavenTestCase as IntegrationTestCase
 
 from raven.api.raven_channel import create_channel, create_direct_message_channel
-from raven.api.raven_message import get_messages_with_dates
+from raven.api.raven_message import get_messages_with_dates, send_message_with_attachments
 from raven.api.threads import create_thread
 from raven.api.workspaces import join_workspace
+from raven.raven.doctype.raven_user.raven_user import add_user_to_raven
 from raven.utils import get_channel_member, get_workspace_member
 
 EXTRA_TEST_RECORD_DEPENDENCIES = ["User", "Raven User"]
@@ -16,26 +17,35 @@ class TestPermissions(IntegrationTestCase):
 		super().setUpClass()
 
 	def setUp(self):
+		self.addCleanup(self._rollback_permissions_fixture)
+		for name, roles in (
+			("test@example.com", ("Raven Admin", "Raven User")),
+			("test1@example.com", ("Raven User",)),
+			("test2@example.com", ()),
+			("test3@example.com", ("Raven User",)),
+		):
+			self._prepare_fixture_user(name, roles)
 
-		# test is a Raven Admin, test1 and test 3 are Raven Users, test2 is neither
+	def _prepare_fixture_user(self, name, roles):
+		# Seed role rows directly. User.save runs password validation and
+		# writes shared defaults even though the fixtures only need Raven roles.
+		user = frappe.get_doc("User", name)
+		existing = {row.role for row in user.roles}
+		for row in list(user.roles):
+			if row.role in {"Raven Admin", "Raven User"} and row.role not in roles:
+				frappe.db.delete("Has Role", {"name": row.name})
+				user.remove(row)
+		for role in roles:
+			if role not in existing:
+				user.append("roles", {"role": role}).db_insert()
 
-		user = frappe.get_doc("User", "test@example.com")
-		user.add_roles("Raven Admin")
-		user.add_roles("Raven User")
+		user.enabled = 1
+		frappe.db.set_value("User", name, "enabled", 1, update_modified=False)
+		if "Raven User" in roles or frappe.db.exists("Raven User", name):
+			add_user_to_raven(user, "on_update")
+		frappe.clear_cache(user=name)
 
-		user1 = frappe.get_doc("User", "test1@example.com")
-		user1.add_roles("Raven User")
-		user1.remove_roles("Raven Admin")
-
-		user2 = frappe.get_doc("User", "test2@example.com")
-		user2.remove_roles("Raven Admin")
-		user2.remove_roles("Raven User")
-
-		user3 = frappe.get_doc("User", "test3@example.com")
-		user3.add_roles("Raven User")
-
-	def tearDown(self):
-		# Reset the user
+	def _rollback_permissions_fixture(self):
 		frappe.db.rollback()
 		frappe.set_user("Administrator")
 		frappe.clear_cache()
@@ -477,6 +487,42 @@ class TestPermissions(IntegrationTestCase):
 		frappe.set_user("test3@example.com")
 		self.assertFalse(frappe.has_permission(test1_workspace_member, ptype="read"))
 
+	def test_created_thread_returns_current_members(self):
+		tag = frappe.generate_hash(length=10)
+		author, creator = [f"raven-thread-{tag}-{n}@example.invalid" for n in (1, 2)]
+		for user in (author, creator):
+			frappe.get_doc({
+				"doctype": "User", "email": user, "first_name": "Thread QA", "enabled": 1,
+				"send_welcome_email": 0, "roles": [{"role": "Raven User"}],
+			}).insert(ignore_permissions=True)
+
+		frappe.set_user(author)
+		workspace = self.create_test_workspace(workspace_type="Private")
+		workspace.workspace_name = "Raven thread QA " + frappe.generate_hash(length=8)
+		workspace.insert(ignore_permissions=True)
+		frappe.get_doc({
+			"doctype": "Raven Workspace Member", "workspace": workspace.name, "user": creator,
+		}).insert(ignore_permissions=True)
+		channel = self.create_test_channel(channel_type="Private", workspace_name=workspace.name).insert(ignore_permissions=True)
+		frappe.get_doc({
+			"doctype": "Raven Channel Member", "channel_id": channel.name, "user_id": creator,
+		}).insert(ignore_permissions=True)
+		source = send_message_with_attachments(
+			channel.name, content="<p>Thread roster test</p>", send_silently=True,
+		)[-1]
+
+		frappe.set_user(creator)
+		created = create_thread(source.name)
+		self.assertEqual(created["thread_id"], source.name)
+		self.assertEqual(created["channel_id"], channel.name)
+		self.assertEqual(set(created["members"]), {author, creator})
+		self.assertEqual(created["members"][creator]["is_admin"], 1)
+		for user, meta in created["members"].items():
+			self.assertEqual(
+				frappe.db.get_value("Raven Channel Member", meta["channel_member_name"], ["channel_id", "user_id"]),
+				(source.name, user),
+			)
+
 	def test_channel_create_permissions(self):
 		"""
 		Channels can be created by admins of a workspace
@@ -502,7 +548,13 @@ class TestPermissions(IntegrationTestCase):
 		# Channel autoname slugs the workspace name.
 		self.assertEqual(test_channel.name, "test-workspace-test-channel")
 
+		frappe.set_user("test1@example.com")
+		with self.assertRaises(frappe.PermissionError):
+			test_channel.delete()
+
+		frappe.set_user("test@example.com")
 		test_channel.delete()
+		self.assertFalse(frappe.db.exists("Raven Channel", test_channel.name))
 
 		# Test1 should not be able to create a channel since they are not a member of the workspace
 		frappe.set_user("test1@example.com")

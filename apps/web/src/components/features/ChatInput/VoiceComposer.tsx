@@ -3,6 +3,7 @@ import { createPortal } from "react-dom"
 import { SendHorizontalIcon, Square, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@components/ui/button"
+import { VoiceDraftTranscription } from "@components/features/conversation-extensions/VoiceTranscriptionControls"
 import { EDITOR_MIN_H } from "@components/features/editor/useRavenEditor"
 import { useIsMobile } from "@hooks/use-mobile"
 import _ from "@lib/translate"
@@ -34,6 +35,8 @@ export type VoiceComposerHandle = {
 
 type VoiceComposerProps = {
     ref?: Ref<VoiceComposerHandle>
+    channelID: string
+    onInsertTranscript: (text: string) => boolean
     onSend: (file: OutgoingFile, options?: VoiceSendOptions) => void
     onClose: () => void
 } & (
@@ -52,7 +55,7 @@ type VoiceComposerProps = {
  * `inline` takes the desktop editor's place and sends through the composer's Send button.
  */
 export const VoiceComposer = (props: VoiceComposerProps) => {
-    const { layout, onSend, onClose, ref } = props
+    const { layout, channelID, onSend, onClose, onInsertTranscript, ref } = props
     const isMobile = useIsMobile()
     const inline = layout === "inline"
     const { draft, sending, prepare, send, discard } = useVoiceDraft()
@@ -218,6 +221,15 @@ export const VoiceComposer = (props: VoiceComposerProps) => {
         >
             {/* Desktop: the editor's height, so the composer doesn't resize */}
             {inline ? <div className={EDITOR_MIN_H}>{controls}</div> : controls}
+            {draft && (
+                <VoiceDraftTranscription
+                    key={draft.url}
+                    channelID={channelID}
+                    fileID={draft.upload.status === "uploaded" ? draft.upload.fileID : undefined}
+                    disabled={sending}
+                    onInsert={(text) => { if (onInsertTranscript(text)) close() }}
+                />
+            )}
             {props.layout === "inline" &&
                 props.sendSlot &&
                 createPortal(props.renderSend({ send: sendVoice, sending, disabled: !draft && !live }), props.sendSlot)}

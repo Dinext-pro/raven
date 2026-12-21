@@ -1,4 +1,5 @@
 import type { Message } from "@raven/types/common/Message"
+import { loadedVoiceTranscriptSource } from "./voiceTranscript"
 import {
     ChannelMessagesState,
     MAX_WINDOW_SIZE,
@@ -40,9 +41,29 @@ const compareMessages = (a: Message, b: Message): number => {
  * messages takes microseconds, and one obviously-correct code path beats two
  * clever ones (insert vs. rebuild) that can drift apart.
  */
-const sortIds = (byId: ReadonlyMap<string, Message>): string[] => {
-    return [...byId.values()].sort(compareMessages).map((m) => m.name)
+const sortIds = (byId: ReadonlyMap<string, Message>, ids: Iterable<string> = byId.keys()): string[] => {
+    const messages: Message[] = []
+    for (const id of new Set(ids)) {
+        const message = byId.get(id)
+        if (message) messages.push(message)
+    }
+    return messages.sort(compareMessages).map((message) => message.name)
 }
+
+/** Looked-up transcript replies share byId with normal rows for the standard message actions.
+ *  They stay outside pagination until their own page or live message arrives. */
+const pruneRelatedMessages = (byId: Map<string, Message>, order: readonly string[]) => {
+    if (byId.size === order.length) return
+    const chronological = new Set(order)
+    for (const [id, message] of byId) {
+        if (chronological.has(id)) continue
+        const source = loadedVoiceTranscriptSource(byId, message)
+        if (!source || !chronological.has(source)) byId.delete(id)
+    }
+}
+
+const pageOrder = (state: ChannelMessagesState, byId: Map<string, Message>, page: MessagesPage) =>
+    sortIds(byId, [...state.order, ...page.messages.map((message) => message.name)])
 
 /**
  * True when `incoming` is the same version or older than what we already hold.
@@ -72,14 +93,16 @@ const enforceWindowCap = (
     order: string[],
     trimFrom: "oldest" | "newest",
 ): { order: string[]; trimmed: boolean } => {
-    if (order.length <= MAX_WINDOW_SIZE) return { order, trimmed: false }
+    if (order.length <= MAX_WINDOW_SIZE) {
+        pruneRelatedMessages(byId, order)
+        return { order, trimmed: false }
+    }
     const excess = order.length - MAX_WINDOW_SIZE
     const dropped = trimFrom === "oldest" ? order.slice(0, excess) : order.slice(-excess)
     for (const id of dropped) byId.delete(id)
-    return {
-        order: trimFrom === "oldest" ? order.slice(excess) : order.slice(0, -excess),
-        trimmed: true,
-    }
+    const kept = trimFrom === "oldest" ? order.slice(excess) : order.slice(0, -excess)
+    pruneRelatedMessages(byId, kept)
+    return { order: kept, trimmed: true }
 }
 
 export const markLoading = (state: ChannelMessagesState): ChannelMessagesState => {
@@ -131,7 +154,7 @@ export const applyOlderPage = (
         const existing = byId.get(message.name)
         if (!existing || !isStale(existing, message)) byId.set(message.name, message)
     }
-    const { order, trimmed } = enforceWindowCap(byId, sortIds(byId), "newest")
+    const { order, trimmed } = enforceWindowCap(byId, pageOrder(state, byId, page), "newest")
     return {
         ...state,
         byId,
@@ -152,7 +175,7 @@ export const applyNewerPage = (
         const existing = byId.get(message.name)
         if (!existing || !isStale(existing, message)) byId.set(message.name, message)
     }
-    const { order, trimmed } = enforceWindowCap(byId, sortIds(byId), "oldest")
+    const { order, trimmed } = enforceWindowCap(byId, pageOrder(state, byId, page), "oldest")
     return {
         ...state,
         byId,
@@ -218,7 +241,7 @@ export const applyWindowRefresh = (
     }
     const hasNewerMessages = page.has_new_messages ?? false
     if (!changed && hasNewerMessages === state.hasNewerMessages) return state
-    const { order, trimmed } = enforceWindowCap(byId, sortIds(byId), "oldest")
+    const { order, trimmed } = enforceWindowCap(byId, pageOrder(state, byId, page), "oldest")
     return {
         ...state,
         byId,
@@ -226,6 +249,16 @@ export const applyWindowRefresh = (
         hasNewerMessages,
         hasOlderMessages: trimmed ? true : state.hasOlderMessages,
     }
+}
+
+/** Make a server-authorized Text reply available next to its already loaded voice note. */
+export const rememberVoiceTranscript = (state: ChannelMessagesState, message: Message): ChannelMessagesState => {
+    if (!loadedVoiceTranscriptSource(state.byId, message)) return state
+    const existing = state.byId.get(message.name)
+    if (existing && isStale(existing, message)) return state
+    const byId = new Map(state.byId)
+    byId.set(message.name, message)
+    return { ...state, byId }
 }
 
 /**
@@ -241,18 +274,22 @@ export const upsertMessage = (
     if (existing) {
         // Update path: replace the message but keep `order` untouched —
         // creation never changes server-side, so its position is stable.
-        if (isStale(existing, message)) return state
-        const byId = new Map(state.byId)
-        byId.set(message.name, message)
-        return { ...state, byId }
+        if (state.hasNewerMessages || state.order.includes(message.name)) {
+            if (isStale(existing, message)) return state
+            const byId = new Map(state.byId)
+            byId.set(message.name, message)
+            return { ...state, byId }
+        }
+        // The lookup arrived before the socket event put the reply at the live edge.
+        if (isStale(existing, message)) message = existing
     }
     // Insert path: only valid at the live edge. While detached (viewing
     // history), a new message belongs beyond the window — it will arrive
     // via `applyNewerPage` when the user scrolls down or jumps to latest.
-    if (state.hasNewerMessages) return state
+    if (state.hasNewerMessages) return rememberVoiceTranscript(state, message)
     const byId = new Map(state.byId)
     byId.set(message.name, message)
-    const { order, trimmed } = enforceWindowCap(byId, sortIds(byId), "oldest")
+    const { order, trimmed } = enforceWindowCap(byId, sortIds(byId, [...state.order, message.name]), "oldest")
     return {
         ...state,
         byId,
@@ -285,7 +322,9 @@ export const removeMessage = (
     if (!state.byId.has(messageID)) return state
     const byId = new Map(state.byId)
     byId.delete(messageID)
-    return { ...state, byId, order: state.order.filter((id) => id !== messageID) }
+    const order = state.order.filter((id) => id !== messageID)
+    pruneRelatedMessages(byId, order)
+    return { ...state, byId, order }
 }
 
 /**
@@ -301,15 +340,14 @@ export const reinsertMessages = (
     messages: readonly Message[],
 ): ChannelMessagesState => {
     const byId = new Map(state.byId)
-    let changed = false
+    const restored: string[] = []
     for (const message of messages) {
-        if (!byId.has(message.name)) {
-            byId.set(message.name, message)
-            changed = true
-        }
+        if (byId.has(message.name)) continue
+        byId.set(message.name, message)
+        if (!state.hasNewerMessages || !loadedVoiceTranscriptSource(byId, message)) restored.push(message.name)
     }
-    if (!changed) return state
-    return { ...state, byId, order: sortIds(byId) }
+    if (byId.size === state.byId.size) return state
+    return { ...state, byId, order: sortIds(byId, [...state.order, ...restored]) }
 }
 
 /**
@@ -323,6 +361,7 @@ export const upsertMessages = (
 ): ChannelMessagesState => {
     if (messages.length === 0) return state
     const byId = new Map(state.byId)
+    const ids = [...state.order]
     let changed = false
     for (const message of messages) {
         const existing = byId.get(message.name)
@@ -333,11 +372,12 @@ export const upsertMessages = (
             }
         } else if (!state.hasNewerMessages) {
             byId.set(message.name, message)
+            ids.push(message.name)
             changed = true
         }
     }
     if (!changed) return state
-    const { order, trimmed } = enforceWindowCap(byId, sortIds(byId), "oldest")
+    const { order, trimmed } = enforceWindowCap(byId, sortIds(byId, ids), "oldest")
     return { ...state, byId, order, hasOlderMessages: trimmed ? true : state.hasOlderMessages }
 }
 

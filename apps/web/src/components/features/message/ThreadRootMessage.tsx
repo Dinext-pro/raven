@@ -15,6 +15,7 @@ import { attachmentCountLabel } from "@utils/messageUtils"
 import _ from "@lib/translate"
 import { useAtomValue } from "jotai"
 import { timeFormatAtom } from "@utils/preferences"
+import { WebMessageCard } from "@components/features/conversation-extensions/WebConversationExtensions"
 
 /**
  * The thread's root (parent) message and its send batch, resolved with at
@@ -138,7 +139,10 @@ export const ThreadRootMessage = ({ threadID, parentID }: { threadID: string; pa
                                 </div>
                             ) : (
                                 // MessageContent renders the linked-document card itself.
-                                <MessageContent message={message} />
+                                <div className="grid gap-1">
+                                    <MessageContent message={message} />
+                                    {message.is_bot_message === 1 && <WebMessageCard key={message.name} messageID={message.name} />}
+                                </div>
                             )
                         ) : (
                             // The whole collapsed preview is a click target for
