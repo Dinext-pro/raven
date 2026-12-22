@@ -34,6 +34,8 @@ import { isOptimistic } from "@stores/messages/types"
 import { channelStore } from "@stores/channels/store"
 import { useChannelPinnedString } from "@stores/channels/useChannelList"
 import { seedThreadMeta } from "@stores/threads/useThreadMeta"
+import { loadChannelMembers, seedChannelMembers } from "@hooks/useChannelMembers"
+import type { MemberMeta } from "@stores/members/store"
 import _ from "@lib/translate"
 import type { Message } from "@raven/types/common/Message"
 import { useUserCookieData } from "@hooks/useUserCookieData"
@@ -214,8 +216,13 @@ export const useMessageActions = (
                     // gone; the create_thread round-trip runs during that wait. No close
                     // to pass: the sheet dismisses itself after onSelect.
                     navigateFromDrawer(
-                        call.post("raven.api.threads.create_thread", { message_id: threadID })
-                            .then(() => {
+                        call
+                            .post<{ message: { members?: Record<string, MemberMeta> } }>(
+                                "raven.api.threads.create_thread", { message_id: threadID },
+                            )
+                            .then(({ message: created }) => {
+                                if (created.members) seedChannelMembers(threadID, created.members)
+                                else void loadChannelMembers(call, threadID, true)
                                 // Reflect the new thread on the parent (shows the pill) and seed an
                                 // empty reply count, then open it.
                                 channelMessagesStore.messageEdited(message.channel_id, threadID, { is_thread: 1 })

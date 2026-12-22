@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/react"
 import { siteKey } from "@lib/site"
 import { useSyncExternalStore } from "react"
 
@@ -42,6 +43,23 @@ export const saveDraft = (channelID: string, html: string): void => {
     const previous = cache.get(channelID)
     cache.set(channelID, html)
     if (previous !== html) for (const listener of listeners) listener()
+}
+
+/** Insert recognized speech as plain paragraphs, preserving existing nodes. */
+export function appendTranscriptToEditor(editor: Editor | null, text: string): boolean {
+    if (!editor || editor.isDestroyed) return false
+    const paragraphs = text.split(/\r?\n/).map((line) => ({
+        type: "paragraph",
+        content: line ? [{ type: "text", text: line }] : [],
+    }))
+    return editor.commands.insertContentAt(editor.state.doc.content.size, paragraphs)
+}
+
+/** Append untrusted speech as text to a saved draft without reparsing prior markup. */
+export function appendSavedDraftTranscript(channelID: string, text: string) {
+    const paragraphs = text.split(/\r?\n/).map((line) => "<p>" +
+        line.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + "</p>").join("")
+    saveDraft(channelID, loadDraft(channelID) + paragraphs)
 }
 
 /**

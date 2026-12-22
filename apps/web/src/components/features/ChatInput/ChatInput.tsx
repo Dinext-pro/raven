@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
+import { forwardRef, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { EditorContent, useEditorState } from "@tiptap/react"
 import { FrappeConfig, FrappeContext, useSWRConfig } from "frappe-react-sdk"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
@@ -9,6 +9,7 @@ import { Type, Lock } from "lucide-react"
 import { InputFileList, AddFileButton } from "./InputFiles"
 import SendButton from "./SendButton"
 import { MentionButton } from "./MentionButton"
+import { WebDictation } from "@components/features/conversation-extensions/WebConversationExtensions"
 import { EmojiPickerButton } from "./EmojiPickerButton"
 import { CreatePollDialog } from "./CreatePollDialog"
 import { uploadedFilesAtom, uploadingFilesAtom, pendingSendAtom, preparingFilesAtom, useAttachFile } from "./useFileInput"
@@ -31,7 +32,7 @@ import { VoiceComposer } from "./VoiceComposer"
 import { useVoiceRecording } from "./useVoiceRecording"
 import { canRecordVoice } from "./recordingFormat"
 import { replyContext } from "./replyContext"
-import { loadDraft, saveDraft } from "./draft"
+import { appendTranscriptToEditor, loadDraft, saveDraft } from "./draft"
 import { useTypingEmitter } from "@stores/typing/useTypingEmitter"
 import { TypingIndicator } from "./TypingIndicator"
 import { useIsMobile } from "@hooks/use-mobile"
@@ -195,7 +196,7 @@ const ChatInput = forwardRef<HTMLFormElement, ChatInputProps>(({ channelID, isDi
         500,
     )
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         if (!editor) return
         editor.on("update", persistDraft)
         return () => {
@@ -369,7 +370,11 @@ const ChatInput = forwardRef<HTMLFormElement, ChatInputProps>(({ channelID, isDi
     // attach path outside this subtree) can refocus the editor after a drop.
     useEffect(() => {
         if (!editor) return
-        return registerComposerFocus(channelID, () => editor.commands.focus())
+        return registerComposerFocus(
+            channelID,
+            () => editor.commands.focus(),
+            (content) => !editor.isDestroyed && editor.commands.insertContentAt(editor.state.doc.content.size, content),
+        )
     }, [channelID, editor])
 
     const cancelReply = useCallback(() => {
@@ -471,7 +476,14 @@ const ChatInput = forwardRef<HTMLFormElement, ChatInputProps>(({ channelID, isDi
                             <>
                                 {recording && (
                                     <div className="border-t border-outline-gray-2 bg-surface-base">
-                                        <VoiceComposer ref={voice.composerRef} layout="row" onSend={voice.send} onClose={voice.close} />
+                                        <VoiceComposer
+                                            ref={voice.composerRef}
+                                            layout="row"
+                                            channelID={channelID}
+                                            onSend={voice.send}
+                                            onClose={voice.close}
+                                            onInsertTranscript={(text) => appendTranscriptToEditor(editor, text)}
+                                        />
                                     </div>
                                 )}
                                 {/*
@@ -490,6 +502,7 @@ const ChatInput = forwardRef<HTMLFormElement, ChatInputProps>(({ channelID, isDi
                                 <div className={cn("flex items-end gap-0 pe-2 ps-1 py-2 border-t border-outline-gray-2 bg-surface-base mb-[var(--keyboard-height,0px)]", isMobile && !keyboardOpen && "standalone:pb-[max(var(--inset-bottom),0.75rem)]", recording && "hidden")}>
                                     <div className="flex items-center justify-center h-10">
                                         <MobileComposerActions channelID={channelID} onRecord={canRecord ? voice.start : undefined} />
+                                        {!canRecord && editor && <WebDictation key={channelID} channelID={channelID} editor={editor} />}
                                     </div>
                                     <div className="flex-1 min-w-0 dark:bg-surface-elevation-2 bg-surface-gray-1 rounded-2xl [&_.tiptap]:min-h-10 [&_.tiptap]:max-h-64 [&_.tiptap]:overflow-y-auto [&_.tiptap]:py-2">
                                         <EditorContent editor={editor} />
@@ -525,8 +538,10 @@ const ChatInput = forwardRef<HTMLFormElement, ChatInputProps>(({ channelID, isDi
                                     // The recorder takes the editor's place; the toolbar stays, inert, and Send sends the note.
                                     <VoiceComposer
                                         layout="inline"
+                                        channelID={channelID}
                                         onSend={voice.send}
                                         onClose={voice.close}
+                                        onInsertTranscript={(text) => appendTranscriptToEditor(editor, text)}
                                         sendSlot={voice.sendSlot}
                                         renderSend={(control) => (
                                             <SendButton
@@ -570,6 +585,7 @@ const ChatInput = forwardRef<HTMLFormElement, ChatInputProps>(({ channelID, isDi
                                         <Separator orientation="vertical" className="mx-1 h-4!" />
                                         {editor && <MentionButton editor={editor} />}
                                         {editor && <EmojiPickerButton editor={editor} />}
+                                        {!canRecord && editor && <WebDictation key={channelID} channelID={channelID} editor={editor} />}
                                         <Separator orientation="vertical" className="mx-1 h-4!" />
                                         <CreatePollDialog channelID={channelID} />
                                         <AttachFrappeDocumentDialog channelID={channelID} />

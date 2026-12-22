@@ -7,6 +7,7 @@ import { MessageRow, MessageSenderLayout } from "./MessageRow"
 import { FailedSendIndicator, OptimisticStatus, optimisticRowClass, sendingDimClass } from "./OptimisticStatus"
 import { isThreadParent } from "@utils/messageUtils"
 import { useMessageAlignment } from "@hooks/useChatStyle"
+import { WebMessageCard } from "@components/features/conversation-extensions/WebConversationExtensions"
 
 /**
  * Anatomy of a message
@@ -62,7 +63,7 @@ export const MessageItem = ({ message, onInView }: { message: Message; onInView?
     // renders as the bubble's footer instead.
     const { isLeftRight, isOwn } = useMessageAlignment(owner)
 
-    const { ref } = useIntersectionObserver({
+    const { ref, isIntersecting } = useIntersectionObserver({
         onChange: (isIntersecting) => {
             if (onInView && isIntersecting) {
                 onInView(message)
@@ -94,6 +95,7 @@ export const MessageItem = ({ message, onInView }: { message: Message; onInView?
         >
             <MessageContent message={message} showReactions={!isLeftRight} bubble={isLeftRight ? (isOwn ? "end" : "start") : undefined} />
             <OptimisticStatus message={message} />
+            {isIntersecting && message.is_bot_message === 1 && <WebMessageCard key={message.name} messageID={message.name} />}
         </MessageSenderLayout>
 
         {showThread && !isOwn ? <MessageThreadPill threadID={message.name} channelID={message.channel_id} align="start" /> : null}

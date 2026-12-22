@@ -86,8 +86,9 @@ export const useVoiceDraft = () => {
 
     const upload = (file: File) => {
         patch(file, { upload: { status: "uploading" } })
+        // Raven attaches the private upload to the message when it is sent.
         fileApi
-            .uploadFile(file, { doctype: "Raven Message", isPrivate: true })
+            .uploadFile(file, { isPrivate: true })
             .then((res) => {
                 const uploaded: Uploaded = { status: "uploaded", fileID: res.data.message.name, fileURL: res.data.message.file_url, fileSize: res.data.message.file_size ?? file.size }
                 if (abandoned.current.has(file)) {

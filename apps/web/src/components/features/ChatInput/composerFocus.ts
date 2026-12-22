@@ -1,23 +1,21 @@
-/**
- * A tiny per-channel registry for "focus the composer". The editor lives in ChatInput, but
- * things that should refocus it (the pane-level FileDropZone, for one) sit elsewhere in the
- * tree — too far for a prop. ChatInput registers its editor's focus fn here per channel, and
- * any attach path calls focusComposer(channelID) after the drag/dialog steals focus.
- *
- * A plain module Map, not a jotai atom: callers only ever invoke it imperatively (no render
- * depends on it), so there's nothing to subscribe to.
- */
-const registry = new Map<string, () => void>()
+import type { JSONContent } from "@tiptap/react"
 
-/** Register a channel's composer-focus fn; returns an unregister cleanup. */
-export const registerComposerFocus = (channelID: string, focus: () => void): (() => void) => {
-    registry.set(channelID, focus)
+/** Per-channel access to the currently mounted composer for focus and inserting content. */
+const registry = new Map<string, { focus: () => void; insert?: (content: JSONContent[]) => boolean }>()
+
+export const registerComposerFocus = (
+    channelID: string, focus: () => void, insert?: (content: JSONContent[]) => boolean,
+): (() => void) => {
+    const composer = { focus, insert }
+    registry.set(channelID, composer)
     return () => {
-        if (registry.get(channelID) === focus) registry.delete(channelID)
+        if (registry.get(channelID) === composer) registry.delete(channelID)
     }
 }
 
-/** Focus a channel's composer if one is mounted. */
 export const focusComposer = (channelID: string) => {
-    registry.get(channelID)?.()
+    registry.get(channelID)?.focus()
 }
+
+export const insertComposerContent = (channelID: string, content: JSONContent[]): boolean =>
+    registry.get(channelID)?.insert?.(content) ?? false

@@ -13,6 +13,9 @@ import { MessageListSkeleton } from "@components/features/dm-channel/DirectMessa
 import { Button } from "@components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle, EmptyMedia } from "@components/ui/empty"
 import { useChannelMessages } from "@stores/messages/useChannelMessages"
+import { VoiceTranscriptionStreamContext } from "@components/features/conversation-extensions/useVoiceTranscription"
+import { loadedVoiceTranscriptSource } from "@stores/messages/voiceTranscript"
+import type { Message } from "@raven/types/common/Message"
 import { channelMessagesStore } from "@stores/messages/store"
 import { claimWindowForTarget, releaseWindowClaim } from "@stores/messages/loaders"
 import { useChannelOutbox } from "@stores/messages/useChannelOutbox"
@@ -180,6 +183,20 @@ export default function ChatStream({ channelID, pinnedMessagesString, initialMes
     // Tracks how far the user has read (the newest in-view message) and flushes
     // that watermark to the server (last_visit), which defines unread counts.
     const { onMessageInView } = useChannelReadTracker(channelID, { isAtBottom, hasNewerMessages })
+    const trackMessageInView = useCallback((message: Message) => {
+        const { byId } = channelMessagesStore.getState(channelID)
+        // A reply placed next to older audio must not mark the intervening history read.
+        if ((!isAtBottom || hasNewerMessages) && loadedVoiceTranscriptSource(byId, message)) return
+        onMessageInView(message)
+    }, [channelID, hasNewerMessages, isAtBottom, onMessageInView])
+
+    useEffect(() => {
+        if (!isAtBottom || hasNewerMessages) return
+        const { byId, order } = channelMessagesStore.getState(channelID)
+        const latest = byId.get(order[order.length - 1])
+        if (latest && loadedVoiceTranscriptSource(byId, latest)) onMessageInView(latest)
+    }, [blocks, channelID, hasNewerMessages, isAtBottom, onMessageInView])
+
     const online = useOnlineStatus()
 
     // Puts this channel's not-yet-confirmed sends (the saved outbox) back on screen,
@@ -240,7 +257,7 @@ export default function ChatStream({ channelID, pinnedMessagesString, initialMes
 
     const isMobile = useIsMobile()
 
-    return (
+    const stream = (
         <ScrollViewportContext.Provider value={viewport}>
             <DateTrackerContext.Provider value={tracker}>
                 {/* A named container, so rows can size to the pane they are in
@@ -313,7 +330,7 @@ export default function ChatStream({ channelID, pinnedMessagesString, initialMes
                                                         "bg-surface-gray-3 duration-100",
                                                     )}
                                                 >
-                                                    <BatchMessageItem block={block} onInView={onMessageInView} />
+                                                    <BatchMessageItem block={block} onInView={trackMessageInView} />
                                                 </div>
                                             ) : block.message_type === "System" ? (
                                                 <SystemMessage
@@ -335,7 +352,7 @@ export default function ChatStream({ channelID, pinnedMessagesString, initialMes
                                                         (actionTarget?.name === block.name || pressTargetID === block.name) && "bg-surface-gray-3 duration-100",
                                                     )}
                                                 >
-                                                    <MessageItem message={block} onInView={onMessageInView} />
+                                                    <MessageItem message={block} onInView={trackMessageInView} />
                                                 </div>
                                             ),
                                         )}
@@ -379,6 +396,7 @@ export default function ChatStream({ channelID, pinnedMessagesString, initialMes
             </DateTrackerContext.Provider>
         </ScrollViewportContext.Provider>
     )
+    return <VoiceTranscriptionStreamContext value={canInteract}>{stream}</VoiceTranscriptionStreamContext>
 }
 
 const StreamEmpty = () => (

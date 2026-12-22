@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Message } from "@raven/types/common/Message"
-import { applyInitialPage, upsertMessage } from "./reducers"
+import { applyInitialPage, applyOlderPage, removeMessage, rememberVoiceTranscript, upsertMessage } from "./reducers"
 import { selectStreamBlocks } from "./selectors"
 import { initialChannelState } from "./types"
 
@@ -207,5 +207,77 @@ describe("selectStreamBlocks", () => {
         const blockA = (blocks: typeof before) =>
             blocks.find((b) => b.message_type !== "date" && b.name === "a")
         expect(blockA(after)).toBe(blockA(before))
+    })
+})
+
+describe("voice transcripts in the stream", () => {
+    const voice = msg("voice", "2026-06-10 11:00:00", { message_type: "Voice", file: "/private/files/voice.webm" })
+    const later = msg("later", "2026-06-10 12:00:00")
+    const transcript = msg("transcript", "2026-06-12 14:00:00", {
+        is_reply: 1, is_bot_message: 1, bot: "transcription-bot", linked_message: voice.name,
+        json: JSON.stringify({ voice_transcript: voice.name }),
+    })
+    const rowNames = (state: ReturnType<typeof stateOf>) => selectStreamBlocks(state).map((block) => block.name)
+
+    it("places the normal linked text once after its audio across dates", () => {
+        const state = stateOf([voice, later, transcript])
+        expect(state.order).toEqual(["voice", "later", "transcript"])
+        expect(rowNames(state)).toEqual(["date-2026-06-10", "voice", "transcript", "later"])
+        expect(selectStreamBlocks(state)[2]).toMatchObject({
+            message_type: "Text", name: "transcript", linked_message: "voice",
+        })
+    })
+
+    it("attaches a transcript looked up outside the loaded window without moving pagination", () => {
+        const state = applyInitialPage(initialChannelState, { messages: [voice, later], has_new_messages: true })
+        const updated = rememberVoiceTranscript(state, transcript)
+        expect(updated.order).toBe(state.order)
+        expect(updated.byId.get("transcript")).toBe(transcript)
+        expect(rowNames(updated)).toEqual(["date-2026-06-10", "voice", "transcript", "later"])
+
+        const older = msg("old", "2026-06-09 12:00:00")
+        const paginated = applyOlderPage(updated, { messages: [older] })
+        expect(paginated.order).toEqual(["old", "voice", "later"])
+        expect(rowNames(paginated)).toEqual(["date-2026-06-09", "old", "date-2026-06-10", "voice", "transcript", "later"])
+    })
+
+    it("attaches a live transcript to a loaded voice note in detached history and removes it on delete", () => {
+        const state = applyInitialPage(initialChannelState, { messages: [voice, later], has_new_messages: true })
+        const updated = upsertMessage(state, transcript)
+        expect(rowNames(updated)).toEqual(["date-2026-06-10", "voice", "transcript", "later"])
+        expect(rowNames(removeMessage(updated, transcript.name))).toEqual(["date-2026-06-10", "voice", "later"])
+    })
+
+    it("preserves a normal chronological text row when the voice is outside the loaded window", () => {
+        expect(rowNames(stateOf([later, transcript]))).toEqual(["date-2026-06-10", "later", "date-2026-06-12", "transcript"])
+    })
+
+    it("lands an unread transcript with no newer normal row at the original voice note", () => {
+        const state = applyInitialPage(initialChannelState, {
+            messages: [voice, later, transcript], first_unread_message: transcript.name,
+        })
+        expect(rowNames(state)).toEqual(["date-2026-06-10", "unread-divider", "voice", "transcript", "later"])
+    })
+
+    it("keeps an ordinary user reply with a forged marker from displacing the transcript", () => {
+        const forged = msg("forged", "2026-06-13 14:00:00", {
+            is_reply: 1, linked_message: voice.name, json: { voice_transcript: voice.name },
+        })
+        const state = stateOf([voice, later, transcript, forged])
+        expect(rowNames(state)).toEqual(["date-2026-06-10", "voice", "transcript", "later", "date-2026-06-13", "forged"])
+    })
+
+    it("leaves unrelated replies in place", () => {
+        const ordinary = { ...transcript, json: { voice_transcript: "unrelated" } }
+        expect(rowNames(stateOf([voice, later, ordinary]))).toEqual(["date-2026-06-10", "voice", "later", "date-2026-06-12", "transcript"])
+    })
+
+    it("does not duplicate the text or split a voice-containing batch", () => {
+        const members = [
+            { ...voice, message_batch_id: "files" },
+            msg("media", "2026-06-10 11:00:00.000002", { message_type: "Image", message_batch_id: "files" }),
+            later, transcript,
+        ]
+        expect(rowNames(stateOf(members))).toEqual(["date-2026-06-10", "batch-files", "transcript", "later"])
     })
 })
